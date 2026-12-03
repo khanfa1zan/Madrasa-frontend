@@ -1,0 +1,99 @@
+
+@import "tailwindcss";
+
+/* ==============================
+   1. Global Design Variables
+================================= */
+
+:root {
+  /* Brand colors */
+  --primary: #0F5A3E;
+  --primary-dark: #0A452E;
+  --primary-light: #D1E7DD;
+
+  /* Background colors */
+  --background: #F6FAF8;
+  --surface: #FFFFFF;
+  --surface-muted: #F0F4F2;
+
+  /* Text colors */
+  --text-primary: #181D1C;
+  --text-secondary: #404943;
+  --text-muted: #707973;
+
+  /* Borders */
+  --border: #D1E7DD;
+
+  /* Layout */
+  --content-width: 1180px;
+
+  /* Typography */
+  --font-primary: var(--font-plus-jakarta-sans);
+}
+
+/* ==============================
+   2. Tailwind Theme Mapping
+================================= */
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-dark: var(--primary-dark);
+  --color-primary-light: var(--primary-light);
+
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+
+  --color-border: var(--border);
+
+  --font-sans: var(--font-primary);
+}
+
+/* ==============================
+   3. Base Styles
+================================= */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--background);
+  color: var(--text-primary);
+  font-family: var(--font-primary), sans-serif;
+}
+
+/* ==============================
+   4. Fixed Content Layout
+================================= */
+
+.fix {
+  width: 100%;
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+@media (min-width: 768px) {
+  .fix {
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 1439.98px) {
+  .fix {
+    width: 90%;
+    margin-inline: auto;
+    padding-inline: 0;
+  }
+}
