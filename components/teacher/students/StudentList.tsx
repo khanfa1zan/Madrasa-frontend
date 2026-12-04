@@ -22,7 +22,7 @@ export default function StudentList({
   onSearchChange,
   onAddStudent,
   onEditStudent,
-}: StudentListProps) {
+}: StudentListProps) {  
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   
