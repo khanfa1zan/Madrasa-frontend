@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type AttendanceStatus = "PRESENT" | "ABSENT" | null;
 type Gender = "BOY" | "GIRL";
@@ -16,13 +15,62 @@ interface Student {
 }
 
 const initialStudents: Student[] = [
-  { id: 1, rollNo: "01", name: "Ayan Khan", gender: "BOY", status: "PRESENT", uniformIssues: [] },
-  { id: 2, rollNo: "02", name: "Zaid Ahmed", gender: "BOY", status: "ABSENT", uniformIssues: [] },
-  { id: 3, rollNo: "03", name: "Rayan Siddiqui", gender: "BOY", status: "PRESENT", uniformIssues: ["IMAMA"] },
-  { id: 4, rollNo: "04", name: "Ibrahim Shaikh", gender: "BOY", status: "PRESENT", uniformIssues: [] },
-  { id: 5, rollNo: "05", name: "Faizan Khan", gender: "BOY", status: "ABSENT", uniformIssues: [] },
-  { id: 6, rollNo: "06", name: "Taha Hussain", gender: "BOY", status: "PRESENT", uniformIssues: ["ID_CARD"] },
-  { id: 7, rollNo: "07", name: "Usman Ali", gender: "BOY", status: "PRESENT", uniformIssues: [] },
+  {
+    id: 1,
+    rollNo: "01",
+    name: "Ayan Khan",
+    gender: "BOY",
+    status: "PRESENT",
+    uniformIssues: [],
+  },
+  {
+    id: 2,
+    rollNo: "02",
+    name: "Zaid Ahmed",
+    gender: "BOY",
+    status: "ABSENT",
+    uniformIssues: [],
+  },
+  {
+    id: 3,
+    rollNo: "03",
+    name: "Rayan Siddiqui",
+    gender: "BOY",
+    status: "PRESENT",
+    uniformIssues: ["IMAMA"],
+  },
+  {
+    id: 4,
+    rollNo: "04",
+    name: "Ibrahim Shaikh",
+    gender: "BOY",
+    status: "PRESENT",
+    uniformIssues: [],
+  },
+  {
+    id: 5,
+    rollNo: "05",
+    name: "Faizan Khan",
+    gender: "BOY",
+    status: "ABSENT",
+    uniformIssues: [],
+  },
+  {
+    id: 6,
+    rollNo: "06",
+    name: "Taha Hussain",
+    gender: "BOY",
+    status: "PRESENT",
+    uniformIssues: ["ID_CARD"],
+  },
+  {
+    id: 7,
+    rollNo: "07",
+    name: "Usman Ali",
+    gender: "BOY",
+    status: "PRESENT",
+    uniformIssues: [],
+  },
 ];
 
 const uniformOptions: Record<Gender, string[]> = {
@@ -37,23 +85,32 @@ export default function MarkAttendance() {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [selectedIssues, setSelectedIssues] = useState<string[]>([]);
 
-  const today = new Date();
+  const [formattedDate, setFormattedDate] = useState("");
+  const [formattedDay, setFormattedDay] = useState("");
 
-  const formattedDate = today.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  useEffect(() => {
+    const today = new Date();
 
-  const formattedDay = today.toLocaleDateString("en-US", {
-    weekday: "long",
-  });
+    setFormattedDate(
+      today.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+    );
+
+    setFormattedDay(
+      today.toLocaleDateString("en-US", {
+        weekday: "long",
+      }),
+    );
+  }, []);
 
   function updateStatus(id: number, status: AttendanceStatus) {
     setStudents((current) =>
       current.map((student) =>
-        student.id === id ? { ...student, status } : student
-      )
+        student.id === id ? { ...student, status } : student,
+      ),
     );
   }
 
@@ -66,7 +123,7 @@ export default function MarkAttendance() {
     setSelectedIssues((current) =>
       current.includes(item)
         ? current.filter((issue) => issue !== item)
-        : [...current, item]
+        : [...current, item],
     );
   }
 
@@ -77,8 +134,8 @@ export default function MarkAttendance() {
       current.map((student) =>
         student.id === selectedStudent.id
           ? { ...student, uniformIssues: selectedIssues }
-          : student
-      )
+          : student,
+      ),
     );
 
     setSelectedStudent(null);
@@ -153,7 +210,9 @@ export default function MarkAttendance() {
               <th className="px-3 py-5">Name</th>
               <th className="px-2 py-5 text-center text-primary">Present</th>
               <th className="px-2 py-5 text-center text-rose-600">Absent</th>
-              <th className="px-2 py-5 text-center text-amber-700">Uniform Issue</th>
+              <th className="px-2 py-5 text-center text-amber-700">
+                Uniform Issue
+              </th>
             </tr>
           </thead>
 

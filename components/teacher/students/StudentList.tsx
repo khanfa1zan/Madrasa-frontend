@@ -23,12 +23,8 @@ export default function StudentList({
   onSearchChange,
   onAddStudent,
   onEditStudent,
-<<<<<<< HEAD
-}: StudentListProps) {  
-=======
   onDeleteStudent,
 }: StudentListProps) {
->>>>>>> 226977101163bd5d4e3368af8c22fa74e7debbcc
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [deletingStudent, setDeletingStudent] = useState<Student | null>(null);

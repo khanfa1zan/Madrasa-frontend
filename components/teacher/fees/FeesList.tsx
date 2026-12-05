@@ -1,5 +1,6 @@
 
 "use client";
+import { useMemo, useState } from "react";
 
 export interface FeeStudent {
   id: number;
@@ -14,7 +15,6 @@ interface FeesListProps {
   onMarkPaid: (student: FeeStudent) => void;
 }
 
-import { useMemo, useState } from "react";
 
 type StatusFilter = "ALL" | "PAID" | "OVERDUE";
 

@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-
-=======
->>>>>>> 226977101163bd5d4e3368af8c22fa74e7debbcc
 "use client";
 
 import type { Student } from "@/components/teacher/students/StudentScreen";
@@ -32,13 +28,7 @@ export default function DeleteStudentModal({
           !
         </div>
 
-<<<<<<< HEAD
-        <h2 className="mt-4 text-lg font-bold">
-          Delete Student?
-        </h2>
-=======
         <h2 className="mt-4 text-lg font-bold">Delete Student?</h2>
->>>>>>> 226977101163bd5d4e3368af8c22fa74e7debbcc
 
         <p className="mt-2 text-sm text-text-muted">
           Are you sure you want to delete{" "}

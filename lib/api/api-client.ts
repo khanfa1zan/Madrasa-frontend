@@ -1,39 +1,115 @@
-
-import { env } from "@/src/config/env";
+import { env } from "@/config/env";
+import { getAccessToken, setAccessToken } from "../auth/token-store";
 
 export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
-    public data: unknown
+    public data: unknown,
   ) {
     super(message);
     this.name = "ApiError";
   }
 }
 
-export async function apiRequest<T>(
+interface CsrfTokenResponse {
+  token: string;
+  headerName: string;
+}
+
+interface RefreshResponse {
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
+}
+
+async function fetchCsrfToken(): Promise<CsrfTokenResponse> {
+  const response = await fetch(`${env.apiBaseUrl}/api/auth/csrf`, {
+    method: "GET",
+    credentials: "include",
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new ApiError("Unable to obtain CSRF token", response.status, null);
+  }
+
+  return response.json() as Promise<CsrfTokenResponse>;
+}
+
+async function refreshAccessToken(): Promise<boolean> {
+  try {
+    const csrf = await fetchCsrfToken();
+
+    const response = await fetch(`${env.apiBaseUrl}/api/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+        [csrf.headerName]: csrf.token,
+      },
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      setAccessToken(null);
+      return false;
+    }
+
+    const data = (await response.json()) as RefreshResponse;
+
+    if (!data.accessToken) {
+      setAccessToken(null);
+      return false;
+    }
+
+    setAccessToken(data.accessToken);
+    return true;
+  } catch {
+    setAccessToken(null);
+    return false;
+  }
+}
+
+let refreshPromise: Promise<boolean> | null = null;
+
+async function requestWithToken(
   path: string,
-  options: RequestInit = {}
-): Promise<T> {
+  options: RequestInit,
+): Promise<Response> {
+  const method = (options.method ?? "GET").toUpperCase();
   const headers = new Headers(options.headers);
 
   headers.set("Accept", "application/json");
 
-  if (
-    options.body &&
-    !(options.body instanceof FormData) &&
-    !headers.has("Content-Type")
-  ) {
+  const accessToken = getAccessToken();
+
+  if (accessToken) {
+    headers.set("Authorization", `Bearer ${accessToken}`);
+  }
+
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+
+  if (options.body && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(`${env.apiBaseUrl}${path}`, {
-    ...options,
-    headers,
-    credentials: options.credentials ?? "include",
-  });
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const csrf = await fetchCsrfToken();
+    headers.set(csrf.headerName, csrf.token);
+  }
 
+  return fetch(`${env.apiBaseUrl}${path}`, {
+    ...options,
+    method,
+    headers,
+    credentials: "include",
+  });
+}
+
+async function parseResponse<T>(response: Response): Promise<T> {
   const contentType = response.headers.get("content-type");
 
   const data = contentType?.includes("application/json")
@@ -44,9 +120,39 @@ export async function apiRequest<T>(
     throw new ApiError(
       `API request failed with status ${response.status}`,
       response.status,
-      data
+      data,
     );
   }
 
   return data as T;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const response = await requestWithToken(path, options);
+
+  const excludedPaths = [
+    "/api/auth/login",
+    "/api/auth/refresh",
+    "/api/auth/logout",
+  ];
+
+  if (response.status === 401 && !excludedPaths.includes(path)) {
+    if (!refreshPromise) {
+      refreshPromise = refreshAccessToken().finally(() => {
+        refreshPromise = null;
+      });
+    }
+
+    const refreshed = await refreshPromise;
+
+    if (refreshed) {
+      const retryResponse = await requestWithToken(path, options);
+      return parseResponse<T>(retryResponse);
+    }
+  }
+
+  return parseResponse<T>(response);
 }
