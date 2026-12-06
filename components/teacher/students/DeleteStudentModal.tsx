@@ -1,11 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import type { Student } from "@/components/teacher/students/StudentScreen";
 
 interface DeleteStudentModalProps {
   student: Student | null;
   onClose: () => void;
-  onConfirm: (studentId: number) => void;
+  onConfirm: (studentId: number) => Promise<void>;
 }
 
 export default function DeleteStudentModal({
@@ -13,12 +14,33 @@ export default function DeleteStudentModal({
   onClose,
   onConfirm,
 }: DeleteStudentModalProps) {
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
+
   if (!student) return null;
+
+  async function handleDelete() {
+    if (!student) return;
+
+    setDeleting(true);
+    setError("");
+
+    try {
+      await onConfirm(student.id);
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to delete student.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
     <div
       className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={() => !deleting && onClose()}
     >
       <div
         className="w-full max-w-sm rounded-2xl bg-surface p-5 shadow-xl"
@@ -38,21 +60,25 @@ export default function DeleteStudentModal({
           ? This action cannot be undone.
         </p>
 
+        {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
+
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-surface-muted py-3 text-sm font-semibold"
+            disabled={deleting}
+            className="rounded-xl bg-surface-muted py-3 text-sm font-semibold disabled:opacity-50"
           >
             Cancel
           </button>
 
           <button
             type="button"
-            onClick={() => onConfirm(student.id)}
-            className="rounded-xl bg-red-600 py-3 text-sm font-semibold text-white hover:bg-red-700"
+            onClick={handleDelete}
+            disabled={deleting}
+            className="rounded-xl bg-red-600 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
           >
-            Delete
+            {deleting ? "Deleting..." : "Delete"}
           </button>
         </div>
       </div>

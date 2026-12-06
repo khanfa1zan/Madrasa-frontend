@@ -12,9 +12,9 @@ interface StudentListProps {
   students: Student[];
   search: string;
   onSearchChange: (value: string) => void;
-  onAddStudent: (data: AddStudentData) => void;
-  onEditStudent: (student: Student) => void;
-  onDeleteStudent: (studentId: number) => void;
+  onAddStudent: (data: AddStudentData) => Promise<void>;
+  onEditStudent: (student: Student) => Promise<void>;
+  onDeleteStudent: (studentId: number) => Promise<void>;
 }
 
 export default function StudentList({
@@ -28,10 +28,20 @@ export default function StudentList({
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [deletingStudent, setDeletingStudent] = useState<Student | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  function handleAddStudent(data: AddStudentData) {
-    onAddStudent(data);
+  async function handleAddStudent(data: AddStudentData) {
+    await onAddStudent(data);
     setIsAddModalOpen(false);
+  }
+  async function handleDeleteStudent(studentId: number) {
+    try {
+      setDeleting(true);
+      await onDeleteStudent(studentId);
+      setDeletingStudent(null);
+    } finally {
+      setDeleting(false);
+    }
   }
   return (
     <div className="space-y-4">
@@ -210,18 +220,17 @@ export default function StudentList({
       <EditStudentModal
         student={editingStudent}
         onClose={() => setEditingStudent(null)}
-        onSave={(updatedStudent) => {
-          onEditStudent(updatedStudent);
+        onSave={async (updatedStudent) => {
+          await onEditStudent(updatedStudent);
           setEditingStudent(null);
         }}
       />
       <DeleteStudentModal
         student={deletingStudent}
-        onClose={() => setDeletingStudent(null)}
-        onConfirm={(studentId) => {
-          onDeleteStudent(studentId);
-          setDeletingStudent(null);
+        onClose={() => {
+          if (!deleting) setDeletingStudent(null);
         }}
+        onConfirm={handleDeleteStudent}
       />
     </div>
   );

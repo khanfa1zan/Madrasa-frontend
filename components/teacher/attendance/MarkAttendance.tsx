@@ -1,120 +1,157 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { apiRequest, ApiError } from "@/lib/api/api-client";
 
 type AttendanceStatus = "PRESENT" | "ABSENT" | null;
 type Gender = "BOY" | "GIRL";
 
+interface StudentResponse {
+  id: number;
+  fullName: string;
+  gender: Gender;
+  isActive: boolean;
+}
+
+interface AttendanceResponse {
+  id: number;
+  studentId: number;
+  studentName: string;
+  gender: Gender;
+  batchId: number;
+  attendanceDate: string;
+  status: "PRESENT" | "ABSENT";
+  uniformIssues: string[];
+  markedVia: string;
+  markedAt: string;
+}
+
 interface Student {
   id: number;
-  rollNo: string;
   name: string;
   gender: Gender;
   status: AttendanceStatus;
   uniformIssues: string[];
+  alreadyMarked: boolean;
 }
 
-const initialStudents: Student[] = [
-  {
-    id: 1,
-    rollNo: "01",
-    name: "Ayan Khan",
-    gender: "BOY",
-    status: "PRESENT",
-    uniformIssues: [],
-  },
-  {
-    id: 2,
-    rollNo: "02",
-    name: "Zaid Ahmed",
-    gender: "BOY",
-    status: "ABSENT",
-    uniformIssues: [],
-  },
-  {
-    id: 3,
-    rollNo: "03",
-    name: "Rayan Siddiqui",
-    gender: "BOY",
-    status: "PRESENT",
-    uniformIssues: ["IMAMA"],
-  },
-  {
-    id: 4,
-    rollNo: "04",
-    name: "Ibrahim Shaikh",
-    gender: "BOY",
-    status: "PRESENT",
-    uniformIssues: [],
-  },
-  {
-    id: 5,
-    rollNo: "05",
-    name: "Faizan Khan",
-    gender: "BOY",
-    status: "ABSENT",
-    uniformIssues: [],
-  },
-  {
-    id: 6,
-    rollNo: "06",
-    name: "Taha Hussain",
-    gender: "BOY",
-    status: "PRESENT",
-    uniformIssues: ["ID_CARD"],
-  },
-  {
-    id: 7,
-    rollNo: "07",
-    name: "Usman Ali",
-    gender: "BOY",
-    status: "PRESENT",
-    uniformIssues: [],
-  },
-];
+interface MarkAttendanceProps {
+  batchId: number;
+}
 
 const uniformOptions: Record<Gender, string[]> = {
   BOY: ["KURTA", "PJAMA", "IMAMA", "ID_CARD"],
   GIRL: ["SCARF", "SHALWAR", "KAMIZ", "ID_CARD"],
 };
 
-export default function MarkAttendance() {
-  const [students, setStudents] = useState(initialStudents);
+function getLocalDate() {
+  const today = new Date();
+
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
+  const [students, setStudents] = useState<Student[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("ALL");
+
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+
   const [selectedIssues, setSelectedIssues] = useState<string[]>([]);
 
   const [formattedDate, setFormattedDate] = useState("");
   const [formattedDay, setFormattedDay] = useState("");
 
+  const loadAttendance = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
+      setSuccess("");
+
+      const today = getLocalDate();
+
+      const [studentData, attendanceData] = await Promise.all([
+        apiRequest<StudentResponse[]>(`/api/students/batch/${batchId}`),
+        apiRequest<AttendanceResponse[]>(
+          `/api/attendance?batchId=${batchId}&date=${today}`,
+        ),
+      ]);
+
+      const attendanceMap = new Map(
+        attendanceData.map((record) => [record.studentId, record]),
+      );
+
+      const mappedStudents: Student[] = studentData
+        .filter((student) => student.isActive)
+        .map((student) => {
+          const attendance = attendanceMap.get(student.id);
+
+          return {
+            id: student.id,
+            name: student.fullName,
+            gender: student.gender,
+            status: attendance?.status ?? null,
+            uniformIssues: attendance?.uniformIssues ?? [],
+            alreadyMarked: Boolean(attendance),
+          };
+        });
+
+      setStudents(mappedStudents);
+
+      const date = new Date();
+
+      setFormattedDate(
+        date.toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }),
+      );
+
+      setFormattedDay(
+        date.toLocaleDateString("en-US", {
+          weekday: "long",
+        }),
+      );
+    } catch {
+      setError("Unable to load students and attendance.");
+    } finally {
+      setLoading(false);
+    }
+  }, [batchId]);
+
   useEffect(() => {
-    const today = new Date();
-
-    setFormattedDate(
-      today.toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      }),
-    );
-
-    setFormattedDay(
-      today.toLocaleDateString("en-US", {
-        weekday: "long",
-      }),
-    );
-  }, []);
+    loadAttendance();
+  }, [loadAttendance]);
 
   function updateStatus(id: number, status: AttendanceStatus) {
     setStudents((current) =>
       current.map((student) =>
-        student.id === id ? { ...student, status } : student,
+        student.id === id && !student.alreadyMarked
+          ? {
+              ...student,
+              status,
+              uniformIssues: status === "ABSENT" ? [] : student.uniformIssues,
+            }
+          : student,
       ),
     );
   }
 
   function openUniformPopup(student: Student) {
+    if (student.alreadyMarked || student.status !== "PRESENT") {
+      return;
+    }
+
     setSelectedStudent(student);
     setSelectedIssues(student.uniformIssues);
   }
@@ -133,7 +170,10 @@ export default function MarkAttendance() {
     setStudents((current) =>
       current.map((student) =>
         student.id === selectedStudent.id
-          ? { ...student, uniformIssues: selectedIssues }
+          ? {
+              ...student,
+              uniformIssues: selectedIssues,
+            }
           : student,
       ),
     );
@@ -141,10 +181,85 @@ export default function MarkAttendance() {
     setSelectedStudent(null);
   }
 
+  async function submitAttendance() {
+    const pendingStudents = students.filter(
+      (student) => !student.alreadyMarked,
+    );
+
+    if (pendingStudents.length === 0) {
+      setError("Today's attendance has already been submitted.");
+      return;
+    }
+
+    const unmarkedStudents = pendingStudents.filter(
+      (student) => student.status === null,
+    );
+
+    if (unmarkedStudents.length > 0) {
+      setError(
+        `Please mark attendance for all students. ${unmarkedStudents.length} remaining.`,
+      );
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      setError("");
+      setSuccess("");
+
+      const response = await apiRequest<AttendanceResponse[]>(
+        "/api/attendance",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            batchId,
+            attendanceDate: getLocalDate(),
+            students: pendingStudents.map((student) => ({
+              studentId: student.id,
+              status: student.status,
+              uniformIssues:
+                student.status === "PRESENT" ? student.uniformIssues : [],
+            })),
+          }),
+        },
+      );
+
+      const savedAttendance = new Map(
+        response.map((record) => [record.studentId, record]),
+      );
+
+      setStudents((current) =>
+        current.map((student) => {
+          const saved = savedAttendance.get(student.id);
+
+          if (!saved) return student;
+
+          return {
+            ...student,
+            status: saved.status,
+            uniformIssues: saved.uniformIssues ?? [],
+            alreadyMarked: true,
+          };
+        }),
+      );
+
+      setSuccess("Attendance submitted successfully.");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        const data = err.data as { message?: string } | null;
+        setError(data?.message ?? "Unable to submit attendance.");
+      } else {
+        setError("Unable to submit attendance. Please try again.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   const filteredStudents = students.filter((student) => {
-    const matchesSearch =
-      student.name.toLowerCase().includes(search.toLowerCase()) ||
-      student.rollNo.includes(search);
+    const matchesSearch = student.name
+      .toLowerCase()
+      .includes(search.toLowerCase());
 
     const matchesFilter =
       filter === "ALL" ||
@@ -155,14 +270,47 @@ export default function MarkAttendance() {
     return matchesSearch && matchesFilter;
   });
 
+  const pendingCount = students.filter(
+    (student) => !student.alreadyMarked,
+  ).length;
+
+  const canSubmit =
+    pendingCount > 0 &&
+    students
+      .filter((student) => !student.alreadyMarked)
+      .every((student) => student.status !== null);
+
+  if (loading) {
+    return (
+      <div className="rounded-2xl border border-border bg-surface p-10 text-center text-sm text-text-muted">
+        Loading students and attendance...
+      </div>
+    );
+  }
+
+  if (error && students.length === 0) {
+    return (
+      <div className="rounded-2xl border border-border bg-surface p-6 text-center">
+        <p className="text-sm text-red-600">{error}</p>
+        <button
+          onClick={loadAttendance}
+          className="mt-4 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-white"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
   return (
     <section className="space-y-4">
       <div className="inline-flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
         <span className="flex size-10 items-center justify-center rounded-xl bg-primary-light text-primary">
           ♟
         </span>
+
         <div>
-          <p className="text-sm font-bold">Batch 1</p>
+          <p className="text-sm font-bold">Batch {batchId}</p>
           <p className="text-xs text-text-secondary">
             Total Students: {students.length}
           </p>
@@ -173,6 +321,7 @@ export default function MarkAttendance() {
         <div className="flex size-14 items-center justify-center rounded-xl bg-primary-light text-2xl text-primary">
           ▣
         </div>
+
         <div>
           <p className="text-xs font-bold text-text-muted">
             TODAY&apos;S DATE & DAY
@@ -182,11 +331,21 @@ export default function MarkAttendance() {
         </div>
       </div>
 
+      {error && (
+        <p className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>
+      )}
+
+      {success && (
+        <p className="rounded-xl bg-green-50 p-3 text-sm text-green-700">
+          {success}
+        </p>
+      )}
+
       <div className="flex gap-2">
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search student name or roll number..."
+          placeholder="Search student name..."
           className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 py-3 text-sm outline-none focus:border-primary"
         />
 
@@ -206,7 +365,6 @@ export default function MarkAttendance() {
         <table className="w-full min-w-[560px] text-left">
           <thead className="bg-[#F0FAF5]">
             <tr className="text-xs font-bold">
-              <th className="px-3 py-5">Roll No.</th>
               <th className="px-3 py-5">Name</th>
               <th className="px-2 py-5 text-center text-primary">Present</th>
               <th className="px-2 py-5 text-center text-rose-600">Absent</th>
@@ -219,28 +377,32 @@ export default function MarkAttendance() {
           <tbody>
             {filteredStudents.map((student) => (
               <tr key={student.id} className="border-t border-border">
-                <td className="px-3 py-4 text-xs text-text-secondary">
-                  {student.rollNo}
-                </td>
-
                 <td className="px-3 py-4">
                   <p className="text-sm font-bold">{student.name}</p>
+
                   {student.uniformIssues.length > 0 && (
                     <p className="mt-1 text-[10px] font-semibold text-amber-700">
                       Missing: {student.uniformIssues.join(", ")}
+                    </p>
+                  )}
+
+                  {student.alreadyMarked && (
+                    <p className="mt-1 text-[10px] font-semibold text-text-muted">
+                      Already submitted
                     </p>
                   )}
                 </td>
 
                 <td className="px-2 py-4 text-center">
                   <button
+                    disabled={student.alreadyMarked}
                     onClick={() => updateStatus(student.id, "PRESENT")}
                     aria-label={`Mark ${student.name} present`}
                     className={`size-9 rounded-xl border-2 text-lg font-bold ${
                       student.status === "PRESENT"
                         ? "border-primary bg-primary text-white"
                         : "border-slate-200 bg-white"
-                    }`}
+                    } disabled:cursor-not-allowed disabled:opacity-70`}
                   >
                     {student.status === "PRESENT" ? "✓" : ""}
                   </button>
@@ -248,13 +410,14 @@ export default function MarkAttendance() {
 
                 <td className="px-2 py-4 text-center">
                   <button
+                    disabled={student.alreadyMarked}
                     onClick={() => updateStatus(student.id, "ABSENT")}
                     aria-label={`Mark ${student.name} absent`}
                     className={`size-9 rounded-xl border-2 text-lg font-bold ${
                       student.status === "ABSENT"
                         ? "border-rose-600 bg-rose-600 text-white"
                         : "border-slate-200 bg-white"
-                    }`}
+                    } disabled:cursor-not-allowed disabled:opacity-70`}
                   >
                     {student.status === "ABSENT" ? "×" : ""}
                   </button>
@@ -262,13 +425,16 @@ export default function MarkAttendance() {
 
                 <td className="px-2 py-4 text-center">
                   <button
+                    disabled={
+                      student.alreadyMarked || student.status !== "PRESENT"
+                    }
                     onClick={() => openUniformPopup(student)}
                     aria-label={`Select uniform issues for ${student.name}`}
                     className={`size-9 rounded-xl border-2 text-lg ${
                       student.uniformIssues.length > 0
                         ? "border-amber-500 bg-amber-500 text-white"
                         : "border-slate-200 bg-white"
-                    }`}
+                    } disabled:cursor-not-allowed disabled:opacity-50`}
                   >
                     {student.uniformIssues.length > 0 ? "✓" : "+"}
                   </button>
@@ -286,10 +452,15 @@ export default function MarkAttendance() {
       </div>
 
       <button
-        disabled
-        className="w-full rounded-2xl bg-primary px-4 py-5 text-base font-bold text-white opacity-90"
+        onClick={submitAttendance}
+        disabled={!canSubmit || submitting}
+        className="w-full rounded-2xl bg-primary px-4 py-5 text-base font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        ✓ Submit Batch Attendance
+        {submitting
+          ? "Submitting..."
+          : pendingCount === 0
+            ? "✓ Attendance Already Submitted"
+            : "✓ Submit Batch Attendance"}
       </button>
 
       {selectedStudent && (
@@ -328,6 +499,7 @@ export default function MarkAttendance() {
                     onChange={() => toggleUniformItem(item)}
                     className="size-4 accent-[#0F5A3E]"
                   />
+
                   <span className="text-sm font-medium">
                     {item.replace("_", " ")}
                   </span>

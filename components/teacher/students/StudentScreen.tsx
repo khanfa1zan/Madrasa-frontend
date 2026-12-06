@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { apiRequest } from "@/lib/api/api-client";
+
 import StudentList from "@/components/teacher/students/StudentList";
 import type { AddStudentData } from "@/components/teacher/students/AddStudentModal";
 import StudentSuccessModal from "@/components/teacher/students/StudentSuccessModal";
@@ -16,79 +18,151 @@ export interface Student {
   gender: "BOY" | "GIRL";
 }
 
-const sampleStudents: Student[] = [
-  {
-    id: 1,
-    rollNumber: "ST001",
-    fullName: "Ahmed Khan",
-    address: "Jogeshwari East, Mumbai",
-    parentWhatsApp: "+91 98765 43210",
-    gender: "BOY",
-  },
-  {
-    id: 2,
-    rollNumber: "ST002",
-    fullName: "Mohammed Ali",
-    address: "Andheri East, Mumbai",
-    parentWhatsApp: "+91 98765 43211",
-    gender: "BOY",
-  },
-  {
-    id: 3,
-    rollNumber: "ST003",
-    fullName: "Ayesha Shaikh",
-    address: "Goregaon, Mumbai",
-    parentWhatsApp: "+91 98765 43212",
-    gender: "GIRL",
-  },
-  {
-    id: 4,
-    rollNumber: "ST004",
-    fullName: "Yusuf Patel",
-    address: "Jogeshwari West, Mumbai",
-    parentWhatsApp: "+91 98765 43213",
-    gender: "BOY",
-  },
-  {
-    id: 5,
-    rollNumber: "ST005",
-    fullName: "Fatima Ansari",
-    address: "Oshiwara, Mumbai",
-    parentWhatsApp: "+91 98765 43214",
-    gender: "GIRL",
-  },
-];
+interface Batch {
+  id: number;
+  batchName: string;
+  startTime: string;
+  endTime: string;
+  active: boolean;
+}
 
-interface DeletedStudent {
-  student: Student;
-  index: number;
+interface StudentResponse {
+  id: number;
+  fullName: string;
+  address: string;
+  parentWhatsapp: string;
+  batchId: number;
+  gender: "BOY" | "GIRL";
+  qrToken: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+interface UploadUrlResponse {
+  workerUrl: string;
+  objectKey: string;
+  uploadTicket: string;
+  contentType: string;
+  expiresInSeconds: number;
+}
+
+interface PendingStudentUpload {
+  student: StudentResponse;
+  batchId: number;
+  data: AddStudentData;
+  completed: Set<string>;
 }
 
 export default function StudentScreen() {
-  const [students, setStudents] = useState<Student[]>(sampleStudents);
+  const pendingStudentRef = useRef<PendingStudentUpload | null>(null);
+
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
+
+  const [students, setStudents] = useState<Student[]>([]);
   const [search, setSearch] = useState("");
+
+  const [loadingBatches, setLoadingBatches] = useState(true);
+  const [loadingStudents, setLoadingStudents] = useState(false);
+  const [error, setError] = useState("");
+
   const [successStudent, setSuccessStudent] = useState<Student | null>(null);
-  const [deletedStudent, setDeletedStudent] = useState<DeletedStudent | null>(
-    null,
-  );
+  const [deletedStudent, setDeletedStudent] = useState<Student | null>(null);
   const [updatedStudent, setUpdatedStudent] = useState<Student | null>(null);
 
-  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const updateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Fetch teacher's assigned batches
   useEffect(() => {
+    let active = true;
+
+    async function fetchBatches() {
+      try {
+        setLoadingBatches(true);
+        setError("");
+
+        const response = await apiRequest<Batch[]>("/api/batches/my");
+
+        if (!active) return;
+
+        setBatches(response);
+        setSelectedBatchId(response[0]?.id ?? null);
+      } catch (err) {
+        if (!active) return;
+
+        setError(
+          err instanceof Error ? err.message : "Failed to load batches.",
+        );
+      } finally {
+        if (active) setLoadingBatches(false);
+      }
+    }
+
+    fetchBatches();
+
     return () => {
-      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-      if (updateTimerRef.current) clearTimeout(updateTimerRef.current);
+      active = false;
     };
   }, []);
 
-  function clearUndoTimer() {
-    if (undoTimerRef.current) {
-      clearTimeout(undoTimerRef.current);
-      undoTimerRef.current = null;
+  // Fetch students whenever the selected batch changes
+  useEffect(() => {
+    if (selectedBatchId === null) {
+      setStudents([]);
+      return;
     }
-  }
+
+    let active = true;
+
+    async function fetchStudents() {
+      try {
+        setLoadingStudents(true);
+        setError("");
+        setSearch("");
+
+        const response = await apiRequest<StudentResponse[]>(
+          `/api/students/batch/${selectedBatchId}`,
+        );
+
+        if (!active) return;
+
+        const mappedStudents: Student[] = response.map((student) => ({
+          id: student.id,
+          rollNumber: `ST${String(student.id).padStart(3, "0")}`,
+          fullName: student.fullName,
+          address: student.address,
+          parentWhatsApp: student.parentWhatsapp,
+          gender: student.gender,
+        }));
+
+        setStudents(mappedStudents);
+      } catch (err) {
+        if (!active) return;
+
+        setStudents([]);
+        setError(
+          err instanceof Error ? err.message : "Failed to load students.",
+        );
+      } finally {
+        if (active) setLoadingStudents(false);
+      }
+    }
+
+    fetchStudents();
+
+    return () => {
+      active = false;
+    };
+  }, [selectedBatchId]);
+
+  // Cleanup timers
+  useEffect(() => {
+    return () => {
+      if (updateTimerRef.current) clearTimeout(updateTimerRef.current);
+      if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+    };
+  }, []);
 
   function clearUpdateTimer() {
     if (updateTimerRef.current) {
@@ -97,76 +171,228 @@ export default function StudentScreen() {
     }
   }
 
-  function handleEditStudent(updatedStudent: Student) {
-    setStudents((previous) =>
-      previous.map((student) =>
-        student.id === updatedStudent.id ? updatedStudent : student,
-      ),
-    );
+  // Edit student
+  async function handleEditStudent(updatedStudent: Student): Promise<void> {
+    if (selectedBatchId === null) {
+      throw new Error("Please select a batch first.");
+    }
 
-    clearUpdateTimer();
-    setUpdatedStudent(updatedStudent);
+    setError("");
 
-    updateTimerRef.current = setTimeout(() => {
-      setUpdatedStudent(null);
-      updateTimerRef.current = null;
-    }, 3000);
+    try {
+      const response = await apiRequest<StudentResponse>(
+        `/api/students/${updatedStudent.id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            fullName: updatedStudent.fullName,
+            address: updatedStudent.address,
+            parentWhatsapp: updatedStudent.parentWhatsApp.replace(/\s/g, ""),
+            batchId: selectedBatchId,
+            gender: updatedStudent.gender,
+          }),
+        },
+      );
+
+      const savedStudent: Student = {
+        id: response.id,
+        rollNumber: `ST${String(response.id).padStart(3, "0")}`,
+        fullName: response.fullName,
+        address: response.address,
+        parentWhatsApp: response.parentWhatsapp,
+        gender: response.gender,
+      };
+
+      setStudents((previous) =>
+        previous.map((student) =>
+          student.id === savedStudent.id ? savedStudent : student,
+        ),
+      );
+
+      clearUpdateTimer();
+      setUpdatedStudent(savedStudent);
+
+      updateTimerRef.current = setTimeout(() => {
+        setUpdatedStudent(null);
+        updateTimerRef.current = null;
+      }, 3000);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to update student.";
+
+      setError(message);
+      throw new Error(message);
+    }
   }
 
-  function handleAddStudent(data: AddStudentData) {
-    const nextId = Math.max(0, ...students.map((student) => student.id)) + 1;
+  // Upload student files to Cloudflare R2
+  async function uploadStudentFile(
+    studentId: number,
+    fileType: "STUDENT_PHOTO" | "AADHAR_FRONT" | "AADHAR_BACK",
+    file: File,
+  ) {
+    const upload = await apiRequest<UploadUrlResponse>(
+      "/api/students/files/upload-url",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          studentId,
+          fileType,
+          contentType: file.type,
+        }),
+      },
+    );
+
+    const uploadResponse = await fetch(upload.workerUrl, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${upload.uploadTicket}`,
+        "Content-Type": upload.contentType,
+      },
+      body: file,
+    });
+
+    if (!uploadResponse.ok) {
+      throw new Error(`Failed to upload ${fileType}.`);
+    }
+
+    await apiRequest<unknown>("/api/students/files/upload-complete", {
+      method: "POST",
+      body: JSON.stringify({
+        studentId,
+        fileType,
+        objectKey: upload.objectKey,
+        uploadTicket: upload.uploadTicket,
+      }),
+    });
+  }
+
+  // Add student
+  async function handleAddStudent(data: AddStudentData) {
+    if (selectedBatchId === null) {
+      throw new Error("Please select a batch first.");
+    }
+
+    let pending = pendingStudentRef.current;
+
+    if (pending) {
+      const previous = pending.data;
+
+      const sameRequest =
+        pending.batchId === selectedBatchId &&
+        previous.fullName === data.fullName &&
+        previous.address === data.address &&
+        previous.parentWhatsApp === data.parentWhatsApp &&
+        previous.gender === data.gender &&
+        previous.photo === data.photo &&
+        previous.aadhaarFront === data.aadhaarFront &&
+        previous.aadhaarBack === data.aadhaarBack;
+
+      if (!sameRequest) {
+        throw new Error(
+          "A previous student creation is incomplete. Retry with the same details and files.",
+        );
+      }
+    } else {
+      const createdStudent = await apiRequest<StudentResponse>(
+        "/api/students",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            fullName: data.fullName,
+            address: data.address,
+            parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
+            batchId: selectedBatchId,
+            gender: data.gender,
+          }),
+        },
+      );
+
+      pending = {
+        student: createdStudent,
+        batchId: selectedBatchId,
+        data,
+        completed: new Set(),
+      };
+
+      pendingStudentRef.current = pending;
+    }
+
+    const studentId = pending.student.id;
+
+    const files = [
+      {
+        type: "STUDENT_PHOTO" as const,
+        file: data.photo,
+      },
+      {
+        type: "AADHAR_FRONT" as const,
+        file: data.aadhaarFront,
+      },
+      {
+        type: "AADHAR_BACK" as const,
+        file: data.aadhaarBack,
+      },
+    ];
+
+    for (const item of files) {
+      if (pending.completed.has(item.type)) continue;
+
+      await uploadStudentFile(studentId, item.type, item.file);
+
+      pending.completed.add(item.type);
+    }
 
     const newStudent: Student = {
-      id: nextId,
-      rollNumber: `ST${String(nextId).padStart(3, "0")}`,
-      fullName: data.fullName,
-      address: data.address,
-      parentWhatsApp: data.parentWhatsApp,
-      gender: data.gender,
+      id: pending.student.id,
+      rollNumber: `ST${String(pending.student.id).padStart(3, "0")}`,
+      fullName: pending.student.fullName,
+      address: pending.student.address,
+      parentWhatsApp: pending.student.parentWhatsapp,
+      gender: pending.student.gender,
     };
+
+    pendingStudentRef.current = null;
 
     setStudents((previous) => [...previous, newStudent]);
     setSearch("");
     setSuccessStudent(newStudent);
   }
 
-  function handleDeleteStudent(studentId: number) {
-    const index = students.findIndex((student) => student.id === studentId);
+  // Delete student using backend API
+  async function handleDeleteStudent(studentId: number): Promise<void> {
+    const deleted = students.find((student) => student.id === studentId);
 
-    if (index === -1) return;
+    if (!deleted) return;
 
-    const student = students[index];
+    setError("");
 
-    clearUndoTimer();
+    try {
+      await apiRequest<void>(`/api/students/${studentId}`, {
+        method: "DELETE",
+      });
 
-    setStudents((previous) => previous.filter((item) => item.id !== studentId));
+      setStudents((previous) =>
+        previous.filter((student) => student.id !== studentId),
+      );
 
-    setDeletedStudent({ student, index });
+      if (deleteTimerRef.current) {
+        clearTimeout(deleteTimerRef.current);
+      }
 
-    undoTimerRef.current = setTimeout(() => {
-      setDeletedStudent(null);
-      undoTimerRef.current = null;
-    }, 5000);
-  }
+      setDeletedStudent(deleted);
 
-  function handleUndoDelete() {
-    if (!deletedStudent) return;
+      deleteTimerRef.current = setTimeout(() => {
+        setDeletedStudent(null);
+        deleteTimerRef.current = null;
+      }, 3000);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to delete student.";
 
-    const { student, index } = deletedStudent;
-
-    setStudents((previous) => {
-      const restored = [...previous];
-      restored.splice(Math.min(index, restored.length), 0, student);
-      return restored;
-    });
-
-    setDeletedStudent(null);
-    clearUndoTimer();
-  }
-
-  function handleDismissDeleteToast() {
-    setDeletedStudent(null);
-    clearUndoTimer();
+      setError(message);
+      throw new Error(message);
+    }
   }
 
   const filteredStudents = students.filter((student) => {
@@ -188,14 +414,52 @@ export default function StudentScreen() {
         </p>
       </div>
 
-      <StudentList
-        students={filteredStudents}
-        search={search}
-        onSearchChange={setSearch}
-        onAddStudent={handleAddStudent}
-        onEditStudent={handleEditStudent}
-        onDeleteStudent={handleDeleteStudent}
-      />
+      {/* Batch selector */}
+      {!loadingBatches && batches.length > 0 && (
+        <div className="space-y-2">
+          <label htmlFor="student-batch" className="text-sm font-medium">
+            Select Batch
+          </label>
+
+          <select
+            id="student-batch"
+            value={selectedBatchId ?? ""}
+            onChange={(event) => setSelectedBatchId(Number(event.target.value))}
+            className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary"
+          >
+            {batches.map((batch) => (
+              <option key={batch.id} value={batch.id}>
+                {batch.batchName}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {loadingBatches && (
+        <p className="text-sm text-text-muted">Loading batches...</p>
+      )}
+
+      {!loadingBatches && batches.length === 0 && !error && (
+        <p className="text-sm text-text-muted">No assigned batches found.</p>
+      )}
+
+      {error && <p className="text-sm text-red-500">{error}</p>}
+
+      {loadingStudents ? (
+        <p className="text-sm text-text-muted">Loading students...</p>
+      ) : (
+        selectedBatchId !== null && (
+          <StudentList
+            students={filteredStudents}
+            search={search}
+            onSearchChange={setSearch}
+            onAddStudent={handleAddStudent}
+            onEditStudent={handleEditStudent}
+            onDeleteStudent={handleDeleteStudent}
+          />
+        )
+      )}
 
       {successStudent && (
         <StudentSuccessModal
@@ -206,9 +470,15 @@ export default function StudentScreen() {
 
       {deletedStudent && (
         <StudentRemovedToast
-          studentName={deletedStudent.student.fullName}
-          onUndo={handleUndoDelete}
-          onDismiss={handleDismissDeleteToast}
+          studentName={deletedStudent.fullName}
+          onDismiss={() => {
+            setDeletedStudent(null);
+
+            if (deleteTimerRef.current) {
+              clearTimeout(deleteTimerRef.current);
+              deleteTimerRef.current = null;
+            }
+          }}
         />
       )}
 

@@ -110,6 +110,21 @@ async function requestWithToken(
 }
 
 async function parseResponse<T>(response: Response): Promise<T> {
+  if (
+    response.status === 204 ||
+    response.headers.get("content-length") === "0"
+  ) {
+    if (!response.ok) {
+      throw new ApiError(
+        `API request failed with status ${response.status}`,
+        response.status,
+        null,
+      );
+    }
+
+    return undefined as T;
+  }
+
   const contentType = response.headers.get("content-type");
 
   const data = contentType?.includes("application/json")

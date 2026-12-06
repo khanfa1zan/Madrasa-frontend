@@ -8,7 +8,6 @@ interface StudentRemovedToastProps {
 
 export default function StudentRemovedToast({
   studentName,
-  onUndo,
   onDismiss,
 }: StudentRemovedToastProps) {
   return (
@@ -32,16 +31,6 @@ export default function StudentRemovedToast({
           className="text-lg text-text-muted"
         >
           ×
-        </button>
-      </div>
-
-      <div className="mt-3 flex justify-end">
-        <button
-          type="button"
-          onClick={onUndo}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark"
-        >
-          Undo
         </button>
       </div>
     </div>

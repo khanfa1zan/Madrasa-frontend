@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -7,7 +6,7 @@ import type { Student } from "@/components/teacher/students/StudentScreen";
 interface EditStudentModalProps {
   student: Student | null;
   onClose: () => void;
-  onSave: (updatedStudent: Student) => void;
+  onSave: (updatedStudent: Student) => Promise<void>;
 }
 
 export default function EditStudentModal({
@@ -20,6 +19,7 @@ export default function EditStudentModal({
   const [phone, setPhone] = useState("");
   const [gender, setGender] = useState<"BOY" | "GIRL">("BOY");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (student) {
@@ -27,39 +27,51 @@ export default function EditStudentModal({
       setAddress(student.address);
       setPhone(student.parentWhatsApp.replace("+91 ", ""));
       setGender(student.gender);
+      setError("");
     }
   }, [student]);
 
   if (!student) return null;
 
- function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-  event.preventDefault();
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
 
-  if (!student) return;
+    if (!student || saving) return;
 
-  if (!/^[6-9]\d{9}$/.test(phone)) {
-    setError("Enter a valid 10-digit Indian mobile number.");
-    return;
+    if (!/^[6-9]\d{9}$/.test(phone)) {
+      setError("Enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+
+    if (!fullName.trim() || !address.trim()) {
+      setError("Name and address are required.");
+      return;
+    }
+
+    setError("");
+    setSaving(true);
+
+    try {
+      await onSave({
+        ...student,
+        fullName: fullName.trim(),
+        address: address.trim(),
+        parentWhatsApp: `+91 ${phone}`,
+        gender,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update student.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
-
-  if (!fullName.trim() || !address.trim()) {
-    setError("Name and address are required.");
-    return;
-  }
-
-  onSave({
-    ...student,
-    fullName: fullName.trim(),
-    address: address.trim(),
-    parentWhatsApp: `+91 ${phone}`,
-    gender,
-  });
-}
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={() => !saving && onClose()}
     >
       <div
         className="w-full max-w-md overflow-hidden rounded-xl bg-surface shadow-xl"
@@ -73,14 +85,24 @@ export default function EditStudentModal({
             </p>
           </div>
 
-          <button type="button" onClick={onClose} className="text-2xl">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="text-2xl disabled:opacity-50"
+          >
             ×
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="max-h-[75vh] space-y-4 overflow-y-auto p-5">
+        <form
+          onSubmit={handleSubmit}
+          className="max-h-[75vh] space-y-4 overflow-y-auto p-5"
+        >
           <div>
-            <label className="mb-2 block text-sm font-semibold">Full Name</label>
+            <label className="mb-2 block text-sm font-semibold">
+              Full Name
+            </label>
             <input
               required
               value={fullName}
@@ -93,7 +115,9 @@ export default function EditStudentModal({
             <label className="mb-2 block text-sm font-semibold">Gender</label>
             <select
               value={gender}
-              onChange={(event) => setGender(event.target.value as "BOY" | "GIRL")}
+              onChange={(event) =>
+                setGender(event.target.value as "BOY" | "GIRL")
+              }
               className="w-full rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="BOY">Boy</option>
@@ -113,38 +137,45 @@ export default function EditStudentModal({
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-semibold">Parent WhatsApp / Contact</label>
+            <label className="mb-2 block text-sm font-semibold">
+              Parent WhatsApp / Contact
+            </label>
             <div className="flex overflow-hidden rounded-xl bg-surface-muted">
-              <span className="bg-border px-4 py-3 text-sm font-semibold">+91</span>
+              <span className="bg-border px-4 py-3 text-sm font-semibold">
+                +91
+              </span>
               <input
                 required
                 type="tel"
                 inputMode="numeric"
                 maxLength={10}
                 value={phone}
-                onChange={(event) => setPhone(event.target.value.replace(/\D/g, ""))}
+                onChange={(event) =>
+                  setPhone(event.target.value.replace(/\D/g, ""))
+                }
                 className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm outline-none"
               />
             </div>
           </div>
-          {error && (
-  <p className="text-sm text-red-600">{error}</p>
-)}
+
+          {error && <p className="text-sm text-red-600">{error}</p>}
 
           <div className="grid grid-cols-2 gap-3 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl bg-surface-muted py-3 text-sm font-semibold"
+              disabled={saving}
+              className="rounded-xl bg-surface-muted py-3 text-sm font-semibold disabled:opacity-50"
             >
               Cancel
             </button>
 
             <button
               type="submit"
-              className="rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-dark"
+              disabled={saving}
+              className="rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Save Changes
+              {saving ? "Saving..." : "Save Changes"}
             </button>
           </div>
         </form>

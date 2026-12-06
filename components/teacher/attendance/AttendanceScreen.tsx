@@ -1,6 +1,6 @@
-
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import MarkAttendance from "@/components/teacher/attendance/MarkAttendance";
 import ViewAttendance from "@/components/teacher/attendance/ViewAttendance";
@@ -8,7 +8,17 @@ import ViewAttendance from "@/components/teacher/attendance/ViewAttendance";
 type AttendanceTab = "MARK" | "VIEW";
 
 export default function AttendanceScreen() {
+  const searchParams = useSearchParams();
+  const batchId = Number(searchParams.get("batchId"));
   const [activeTab, setActiveTab] = useState<AttendanceTab>("MARK");
+
+  if (!batchId || Number.isNaN(batchId)) {
+    return (
+      <p className="rounded-xl border border-border bg-surface p-5 text-sm text-text-muted">
+        Please select a batch first.
+      </p>
+    );
+  }
 
   return (
     <section className="space-y-5">
@@ -44,9 +54,9 @@ export default function AttendanceScreen() {
       </div>
 
       {activeTab === "MARK" ? (
-        <MarkAttendance />
+        <MarkAttendance batchId={batchId} />
       ) : (
-        <ViewAttendance />
+        <ViewAttendance batchId={batchId} />
       )}
     </section>
   );

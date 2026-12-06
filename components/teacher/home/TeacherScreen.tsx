@@ -42,7 +42,6 @@ export default function TeacherScreen() {
         setIsLoading(false);
       }
     }
-
     fetchBatches();
   }, []);
 
