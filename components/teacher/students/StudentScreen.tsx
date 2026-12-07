@@ -7,6 +7,7 @@ import StudentList from "@/components/teacher/students/StudentList";
 import type { AddStudentData } from "@/components/teacher/students/AddStudentModal";
 import StudentSuccessModal from "@/components/teacher/students/StudentSuccessModal";
 import StudentRemovedToast from "@/components/teacher/students/StudentRemovedToast";
+import { useSearchParams, useRouter } from "next/navigation";
 import StudentUpdatedToast from "@/components/teacher/students/StudentUpdatedToast";
 
 export interface Student {
@@ -16,6 +17,7 @@ export interface Student {
   address: string;
   parentWhatsApp: string;
   gender: "BOY" | "GIRL";
+  qrToken: string;
 }
 
 interface Batch {
@@ -55,6 +57,10 @@ interface PendingStudentUpload {
 
 export default function StudentScreen() {
   const pendingStudentRef = useRef<PendingStudentUpload | null>(null);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const batchIdFromUrl = Number(searchParams.get("batchId"));
 
   const [batches, setBatches] = useState<Batch[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
@@ -87,7 +93,16 @@ export default function StudentScreen() {
         if (!active) return;
 
         setBatches(response);
-        setSelectedBatchId(response[0]?.id ?? null);
+
+        const validBatch = response.some(
+          (batch) => batch.id === batchIdFromUrl,
+        );
+
+        const initialBatchId = validBatch
+          ? batchIdFromUrl
+          : (response[0]?.id ?? null);
+
+        setSelectedBatchId(initialBatchId);
       } catch (err) {
         if (!active) return;
 
@@ -134,6 +149,7 @@ export default function StudentScreen() {
           address: student.address,
           parentWhatsApp: student.parentWhatsapp,
           gender: student.gender,
+          qrToken: student.qrToken,
         }));
 
         setStudents(mappedStudents);
@@ -201,6 +217,7 @@ export default function StudentScreen() {
         address: response.address,
         parentWhatsApp: response.parentWhatsapp,
         gender: response.gender,
+        qrToken: response.qrToken,
       };
 
       setStudents((previous) =>
@@ -350,6 +367,7 @@ export default function StudentScreen() {
       address: pending.student.address,
       parentWhatsApp: pending.student.parentWhatsapp,
       gender: pending.student.gender,
+      qrToken: pending.student.qrToken,
     };
 
     pendingStudentRef.current = null;
@@ -424,7 +442,11 @@ export default function StudentScreen() {
           <select
             id="student-batch"
             value={selectedBatchId ?? ""}
-            onChange={(event) => setSelectedBatchId(Number(event.target.value))}
+            onChange={(event) => {
+              const id = Number(event.target.value);
+              setSelectedBatchId(id);
+              router.replace(`/teacher/students?batchId=${id}`);
+            }}
             className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary"
           >
             {batches.map((batch) => (

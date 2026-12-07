@@ -109,11 +109,26 @@ async function requestWithToken(
   });
 }
 
+function getApiErrorMessage(data: unknown, status: number): string {
+  if (typeof data === "string" && data.trim()) {
+    return data.trim();
+  }
+
+  if (data && typeof data === "object") {
+    const errorData = data as Record<string, unknown>;
+
+    for (const key of ["message", "error", "detail", "title"]) {
+      if (typeof errorData[key] === "string" && errorData[key]) {
+        return errorData[key];
+      }
+    }
+  }
+
+  return `API request failed with status ${status}`;
+}
+
 async function parseResponse<T>(response: Response): Promise<T> {
-  if (
-    response.status === 204 ||
-    response.headers.get("content-length") === "0"
-  ) {
+  if (response.status === 204) {
     if (!response.ok) {
       throw new ApiError(
         `API request failed with status ${response.status}`,
@@ -125,18 +140,36 @@ async function parseResponse<T>(response: Response): Promise<T> {
     return undefined as T;
   }
 
-  const contentType = response.headers.get("content-type");
+  const rawText = await response.text();
 
-  const data = contentType?.includes("application/json")
-    ? await response.json()
-    : await response.text();
+  let data: unknown = rawText;
+
+  if (rawText.trim()) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      // Keep the original plain-text response.
+      data = rawText;
+    }
+  }
 
   if (!response.ok) {
-    throw new ApiError(
-      `API request failed with status ${response.status}`,
-      response.status,
-      data,
-    );
+    let message = `API request failed with status ${response.status}`;
+
+    if (typeof data === "string" && data.trim()) {
+      message = data.trim();
+    } else if (data && typeof data === "object") {
+      const errorData = data as Record<string, unknown>;
+
+      for (const key of ["message", "error", "detail", "title"]) {
+        if (typeof errorData[key] === "string" && errorData[key].trim()) {
+          message = errorData[key];
+          break;
+        }
+      }
+    }
+
+    throw new ApiError(message, response.status, data);
   }
 
   return data as T;

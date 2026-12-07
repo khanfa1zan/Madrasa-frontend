@@ -7,6 +7,7 @@ import AddStudentModal, {
   type AddStudentData,
 } from "@/components/teacher/students/AddStudentModal";
 import EditStudentModal from "@/components/teacher/students/EditStudentModal";
+import StudentQRModal from "@/components/teacher/students/StudentQRModal";
 
 interface StudentListProps {
   students: Student[];
@@ -29,6 +30,7 @@ export default function StudentList({
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [deletingStudent, setDeletingStudent] = useState<Student | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [qrStudent, setQrStudent] = useState<Student | null>(null);
 
   async function handleAddStudent(data: AddStudentData) {
     await onAddStudent(data);
@@ -186,6 +188,14 @@ export default function StudentList({
                         <div className="flex items-center justify-center gap-2">
                           <button
                             type="button"
+                            onClick={() => setQrStudent(student)}
+                            title="View student QR code"
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100 text-green-700"
+                          >
+                            <span className="text-sm">▦</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setEditingStudent(student)}
                             title="Edit student"
                             className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-light text-primary"
@@ -232,6 +242,13 @@ export default function StudentList({
         }}
         onConfirm={handleDeleteStudent}
       />
+      {qrStudent && (
+        <StudentQRModal
+          qrToken={qrStudent.qrToken}
+          studentName={qrStudent.fullName}
+          onClose={() => setQrStudent(null)}
+        />
+      )}
     </div>
   );
 }

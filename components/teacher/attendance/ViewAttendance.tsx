@@ -42,30 +42,50 @@ function getLocalDate(date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-function getDateRange(filter: DateFilter) {
-  const today = new Date();
-  const endDate = getLocalDate(today);
+function isSunday(date: string): boolean {
+  return new Date(`${date}T00:00:00`).getDay() === 0;
+}
 
-  const start = new Date(today);
-  start.setHours(0, 0, 0, 0);
+function getDateRange(filter: DateFilter, selectedMonth?: string) {
+  const today = new Date();
 
   if (filter === "TODAY") {
-    return { from: endDate, to: endDate };
+    const date = getLocalDate(today);
+    return { from: date, to: date };
   }
 
   if (filter === "WEEK") {
+    const start = new Date(today);
     const day = start.getDay();
     const difference = day === 0 ? 6 : day - 1;
+
     start.setDate(start.getDate() - difference);
+
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+
+    return {
+      from: getLocalDate(start),
+      to: getLocalDate(end),
+    };
   }
 
   if (filter === "MONTH") {
-    start.setDate(1);
+    const month = selectedMonth ?? getLocalDate(today).slice(0, 7);
+    const [year, monthNumber] = month.split("-").map(Number);
+
+    const start = new Date(year, monthNumber - 1, 1);
+    const end = new Date(year, monthNumber, 0);
+
+    return {
+      from: getLocalDate(start),
+      to: getLocalDate(end),
+    };
   }
 
   return {
-    from: getLocalDate(start),
-    to: endDate,
+    from: getLocalDate(today),
+    to: getLocalDate(today),
   };
 }
 
@@ -110,7 +130,9 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   const [statusFilter, setStatusFilter] = useState<"ALL" | AttendanceStatus>(
     "ALL",
   );
-
+  const [selectedMonth, setSelectedMonth] = useState(
+    getLocalDate().slice(0, 7),
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -234,6 +256,50 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
     });
   }, [records, search, statusFilter]);
 
+  const dates = useMemo(
+    () => getDatesBetween(fromDate, toDate),
+    [fromDate, toDate],
+  );
+
+  const matrixRows = useMemo(() => {
+    const students = new Map<
+      number,
+      {
+        studentId: number;
+        studentName: string;
+        attendance: Map<string, AttendanceStatus>;
+      }
+    >();
+
+    records.forEach((record) => {
+      if (!students.has(record.studentId)) {
+        students.set(record.studentId, {
+          studentId: record.studentId,
+          studentName: record.studentName,
+          attendance: new Map(),
+        });
+      }
+
+      students
+        .get(record.studentId)!
+        .attendance.set(record.date, record.status);
+    });
+
+    return Array.from(students.values())
+      .filter((student) => {
+        const matchesSearch = student.studentName
+          .toLowerCase()
+          .includes(search.toLowerCase());
+
+        const matchesStatus =
+          statusFilter === "ALL" ||
+          Array.from(student.attendance.values()).includes(statusFilter);
+
+        return matchesSearch && matchesStatus;
+      })
+      .sort((a, b) => a.studentName.localeCompare(b.studentName));
+  }, [records, search, statusFilter]);
+
   const totalPresent = records.filter(
     (record) => record.status === "PRESENT",
   ).length;
@@ -246,10 +312,19 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
     setFilter(value);
 
     if (value !== "CUSTOM") {
-      const range = getDateRange(value);
+      const range = getDateRange(value, selectedMonth);
       setFromDate(range.from);
       setToDate(range.to);
     }
+  };
+
+  const handleMonthChange = (value: string) => {
+    setSelectedMonth(value);
+    setFilter("MONTH");
+
+    const range = getDateRange("MONTH", value);
+    setFromDate(range.from);
+    setToDate(range.to);
   };
 
   return (
@@ -259,22 +334,37 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
         <p className="mt-1 text-sm text-text-muted">Batch {batchId}</p>
       </div>
 
-      {/* Date filters */}
-      <div className="flex flex-wrap gap-2">
+      {/* Month Picker */}
+      <div>
+        <label className="mb-2 block text-sm font-medium text-text">
+          Select Month
+        </label>
+
+        <input
+          type="month"
+          value={selectedMonth}
+          max={getLocalDate().slice(0, 7)}
+          onChange={(event) => handleMonthChange(event.target.value)}
+          className="w-full rounded-xl border border-border bg-surface px-3 py-3 text-sm sm:w-64"
+        />
+      </div>
+
+      {/* Date Filters */}
+      <div className="grid grid-cols-4 gap-2">
         {(
           [
             ["TODAY", "Today"],
-            ["WEEK", "This Week"],
-            ["MONTH", "This Month"],
+            ["WEEK", "Week"],
+            ["MONTH", "Month"],
             ["CUSTOM", "Custom"],
           ] as const
         ).map(([value, label]) => (
           <button
             key={value}
             onClick={() => handleFilterChange(value)}
-            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+            className={`rounded-lg px-2 py-3 text-xs font-medium transition sm:text-sm ${
               filter === value
-                ? "bg-primary text-white"
+                ? "bg-primary text-white shadow-sm"
                 : "bg-surface-muted text-text-muted"
             }`}
           >
@@ -357,6 +447,8 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
       </div>
 
       {/* Records */}
+      {/* Attendance Records */}
+
       {loading ? (
         <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
           Loading attendance records...
@@ -371,46 +463,141 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
             Retry
           </button>
         </div>
-      ) : filteredRecords.length === 0 ? (
+      ) : filter === "TODAY" ? (
+        filteredRecords.length === 0 ? (
+          <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
+            No attendance records found.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {filteredRecords.map((record) => (
+              <div
+                key={record.id}
+                className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <p className="font-medium text-text">{record.studentName}</p>
+
+                  <p className="mt-1 text-xs text-text-muted">
+                    {formatDate(record.date)}
+                  </p>
+
+                  {record.uniformIssues.length > 0 && (
+                    <p className="mt-2 text-xs text-text-muted">
+                      Uniform issues: {record.uniformIssues.join(", ")}
+                    </p>
+                  )}
+
+                  <p className="mt-1 text-xs text-text-muted">
+                    Marked via: {record.markedVia}
+                  </p>
+                </div>
+
+                <span
+                  className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
+                    record.status === "PRESENT"
+                      ? "bg-green-100 text-green-700"
+                      : "bg-red-100 text-red-700"
+                  }`}
+                >
+                  {record.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        )
+      ) : matrixRows.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
           No attendance records found.
         </div>
       ) : (
-        <div className="space-y-3">
-          {filteredRecords.map((record) => (
-            <div
-              key={record.id}
-              className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div>
-                <p className="font-medium text-text">{record.studentName}</p>
+        <div className="overflow-hidden rounded-xl border border-border bg-surface">
+          <div className="border-b border-border px-4 py-3">
+            <h3 className="text-sm font-semibold">Attendance Overview</h3>
+            <p className="mt-1 text-xs text-text-muted">
+              {formatDate(fromDate)} – {formatDate(toDate)}
+            </p>
+          </div>
 
-                <p className="mt-1 text-xs text-text-muted">
-                  {formatDate(record.date)}
-                </p>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-max border-collapse text-sm">
+              <thead>
+                <tr className="bg-surface-muted">
+                  <th className="sticky left-0 z-10 min-w-[145px] border-b border-r border-border bg-surface-muted px-4 py-3 text-left font-semibold">
+                    Student Name
+                  </th>
 
-                {record.uniformIssues.length > 0 && (
-                  <p className="mt-2 text-xs text-text-muted">
-                    Uniform issues: {record.uniformIssues.join(", ")}
-                  </p>
-                )}
+                  {dates.map((date) => {
+                    const currentDate = new Date(`${date}T00:00:00`);
 
-                <p className="mt-1 text-xs text-text-muted">
-                  Marked via: {record.markedVia}
-                </p>
-              </div>
+                    return (
+                      <th
+                        key={date}
+                        className="min-w-[55px] border-b border-border px-2 py-3 text-center"
+                      >
+                        <span className="block text-xs font-semibold text-text">
+                          {currentDate.getDate()}
+                        </span>
 
-              <span
-                className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
-                  record.status === "PRESENT"
-                    ? "bg-green-100 text-green-700"
-                    : "bg-red-100 text-red-700"
-                }`}
-              >
-                {record.status}
-              </span>
-            </div>
-          ))}
+                        <span className="mt-1 block text-[11px] font-medium text-text-muted">
+                          {currentDate.toLocaleDateString("en-IN", {
+                            weekday: "short",
+                          })}
+                        </span>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+
+              <tbody>
+                {matrixRows.map((student) => (
+                  <tr
+                    key={student.studentId}
+                    className="hover:bg-surface-muted/50"
+                  >
+                    <td className="sticky left-0 z-10 border-b border-r border-border bg-surface px-4 py-3 font-medium">
+                      {student.studentName}
+                    </td>
+
+                    {dates.map((date) => {
+                      const status = student.attendance.get(date);
+
+                      return (
+                        <td
+                          key={date}
+                          className="border-b border-border px-2 py-3 text-center"
+                        >
+                          {isSunday(date) ? (
+                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600">
+                              H
+                            </span>
+                          ) : status === "PRESENT" ? (
+                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-green-100 text-xs font-bold text-green-700">
+                              P
+                            </span>
+                          ) : status === "ABSENT" ? (
+                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-100 text-xs font-bold text-red-700">
+                              A
+                            </span>
+                          ) : (
+                            <span className="text-text-muted">—</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex flex-wrap gap-4 border-t border-border px-4 py-3 text-xs">
+            <span className="font-medium text-green-700">● P - Present</span>
+            <span className="font-medium text-red-700">● A - Absent</span>
+            <span className="font-medium text-gray-600">● H - Holiday</span>
+            <span className="text-text-muted">— No record</span>
+          </div>
         </div>
       )}
     </section>

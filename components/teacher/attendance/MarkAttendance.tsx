@@ -54,6 +54,10 @@ function getLocalDate() {
   return `${year}-${month}-${day}`;
 }
 
+function isSunday(date: string): boolean {
+  return new Date(`${date}T00:00:00`).getDay() === 0;
+}
+
 export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,6 +74,8 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
   const [formattedDate, setFormattedDate] = useState("");
   const [formattedDay, setFormattedDay] = useState("");
+  const today = getLocalDate();
+  const holiday = isSunday(today);
 
   const loadAttendance = useCallback(async () => {
     try {
@@ -134,6 +140,8 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
   }, [loadAttendance]);
 
   function updateStatus(id: number, status: AttendanceStatus) {
+    if (holiday) return;
+
     setStudents((current) =>
       current.map((student) =>
         student.id === id && !student.alreadyMarked
@@ -182,6 +190,10 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
   }
 
   async function submitAttendance() {
+    if (holiday) {
+      setError("Sunday is a holiday. Attendance cannot be submitted.");
+      return;
+    }
     const pendingStudents = students.filter(
       (student) => !student.alreadyMarked,
     );
@@ -331,6 +343,11 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
         </div>
       </div>
 
+      {holiday && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-800">
+          Sunday is a holiday. Student attendance cannot be marked today.
+        </div>
+      )}
       {error && (
         <p className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>
       )}
@@ -395,7 +412,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
                 <td className="px-2 py-4 text-center">
                   <button
-                    disabled={student.alreadyMarked}
+                    disabled={holiday || student.alreadyMarked}
                     onClick={() => updateStatus(student.id, "PRESENT")}
                     aria-label={`Mark ${student.name} present`}
                     className={`size-9 rounded-xl border-2 text-lg font-bold ${
@@ -410,7 +427,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
                 <td className="px-2 py-4 text-center">
                   <button
-                    disabled={student.alreadyMarked}
+                    disabled={holiday || student.alreadyMarked}
                     onClick={() => updateStatus(student.id, "ABSENT")}
                     aria-label={`Mark ${student.name} absent`}
                     className={`size-9 rounded-xl border-2 text-lg font-bold ${
@@ -426,7 +443,9 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
                 <td className="px-2 py-4 text-center">
                   <button
                     disabled={
-                      student.alreadyMarked || student.status !== "PRESENT"
+                      holiday ||
+                      student.alreadyMarked ||
+                      student.status !== "PRESENT"
                     }
                     onClick={() => openUniformPopup(student)}
                     aria-label={`Select uniform issues for ${student.name}`}
@@ -453,14 +472,16 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
       <button
         onClick={submitAttendance}
-        disabled={!canSubmit || submitting}
+        disabled={holiday || !canSubmit || submitting}
         className="w-full rounded-2xl bg-primary px-4 py-5 text-base font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {submitting
-          ? "Submitting..."
-          : pendingCount === 0
-            ? "✓ Attendance Already Submitted"
-            : "✓ Submit Batch Attendance"}
+        {holiday
+          ? "Sunday Holiday — Attendance Unavailable"
+          : submitting
+            ? "Submitting..."
+            : pendingCount === 0
+              ? "✓ Attendance Already Submitted"
+              : "✓ Submit Batch Attendance"}
       </button>
 
       {selectedStudent && (

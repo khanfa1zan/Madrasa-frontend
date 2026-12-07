@@ -1,38 +1,22 @@
-
 "use client";
 
 import { useMemo, useState } from "react";
 import type { FeeStudent } from "@/components/teacher/fees/FeesList";
 
 export interface FeeMonth {
+  id: number;
   feeMonth: string;
   label: string;
 }
-
-export type PaymentMethod =
-  | "CASH"
-  | "UPI"
-  | "ONLINE_TRANSFER"
-  | "CHEQUE";
 
 interface MarkPaidModalProps {
   student: FeeStudent;
   overdueMonths: FeeMonth[];
   onClose: () => void;
-  onConfirm: (selectedMonths: FeeMonth[], paymentMethod: PaymentMethod) => void;
+  onConfirm: (selectedMonths: FeeMonth[]) => void;
 }
 
 const MONTHLY_FEE = 300;
-
-const paymentMethods: {
-  label: string;
-  value: PaymentMethod;
-}[] = [
-  { label: "Cash at Madrasa", value: "CASH" },
-  { label: "UPI", value: "UPI" },
-  { label: "Online Transfer", value: "ONLINE_TRANSFER" },
-  { label: "Cheque Deposit", value: "CHEQUE" },
-];
 
 export default function MarkPaidModal({
   student,
@@ -41,8 +25,6 @@ export default function MarkPaidModal({
   onConfirm,
 }: MarkPaidModalProps) {
   const [selectedMonths, setSelectedMonths] = useState<string[]>([]);
-  const [paymentMethod, setPaymentMethod] =
-    useState<PaymentMethod>("CASH");
 
   const totalAmount = useMemo(
     () => selectedMonths.length * MONTHLY_FEE,
@@ -64,7 +46,7 @@ export default function MarkPaidModal({
       selectedMonths.includes(month.feeMonth),
     );
 
-    onConfirm(monthsToPay, paymentMethod);
+    onConfirm(monthsToPay);
   }
 
   return (
@@ -72,9 +54,7 @@ export default function MarkPaidModal({
       <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface p-5 sm:rounded-2xl">
         <div className="mb-5 flex items-start justify-between">
           <div>
-            <h2 className="text-lg font-bold">
-              Mark Fees as Paid
-            </h2>
+            <h2 className="text-lg font-bold">Mark Fees as Paid</h2>
             <p className="mt-1 text-sm text-text-muted">
               {student.fullName} · {student.rollNumber}
             </p>
@@ -104,9 +84,7 @@ export default function MarkPaidModal({
                 key={month.feeMonth}
                 className="flex cursor-pointer items-center justify-between rounded-lg border border-border bg-surface p-3"
               >
-                <span className="text-sm font-medium">
-                  {month.label}
-                </span>
+                <span className="text-sm font-medium">{month.label}</span>
 
                 <input
                   type="checkbox"
@@ -117,30 +95,6 @@ export default function MarkPaidModal({
               </label>
             ))}
           </div>
-        </div>
-
-        <div className="mb-5">
-          <label
-            htmlFor="payment-method"
-            className="mb-2 block text-sm font-semibold"
-          >
-            Payment method
-          </label>
-
-          <select
-            id="payment-method"
-            value={paymentMethod}
-            onChange={(event) =>
-              setPaymentMethod(event.target.value as PaymentMethod)
-            }
-            className="w-full rounded-xl border border-border bg-surface px-3 py-3 text-sm outline-none focus:border-primary"
-          >
-            {paymentMethods.map((method) => (
-              <option key={method.value} value={method.value}>
-                {method.label}
-              </option>
-            ))}
-          </select>
         </div>
 
         <div className="mb-5 rounded-xl border border-primary/20 bg-primary/5 p-4">

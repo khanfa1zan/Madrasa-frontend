@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.16.0",
-    "html5-qrcode": "^2.3.8",
+    "framer-motion": "^15.0.1",
+    "html5-qrcode": "^2.3.9",
     "next": "16.4.6",
     "qrcode.react": "^4.2.0",
     "react": "19.3.0",

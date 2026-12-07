@@ -17,7 +17,7 @@ export default function StudentQRCode({
 
   return (
     <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-white p-5">
-      <QRCodeSVG value={qrToken} size={200} level="H" includeMargin />
+      <QRCodeSVG value={qrToken} size={320} level="M" includeMargin />
 
       <p className="text-sm font-semibold text-gray-900">{studentName}</p>
 

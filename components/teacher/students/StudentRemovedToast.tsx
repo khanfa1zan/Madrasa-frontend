@@ -2,7 +2,6 @@
 
 interface StudentRemovedToastProps {
   studentName: string;
-  onUndo: () => void;
   onDismiss: () => void;
 }
 
