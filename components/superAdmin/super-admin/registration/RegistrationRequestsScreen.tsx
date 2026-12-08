@@ -1,0 +1,447 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { apiRequest } from "@/lib/api/api-client";
+import { useAppSelector } from "@/lib/store/hooks";
+
+interface RegistrationRequest {
+  id: number;
+  fullName: string;
+  email: string;
+  createdAt: string;
+}
+interface Batch {
+  id: number;
+  batchName: string;
+  startTime: string;
+  endTime: string;
+  isActive: boolean;
+}
+interface ApproveRegistrationResponse {
+  message: string;
+  userId: number;
+}
+
+type UserRole = "ADMIN" | "TEACHER";
+
+export default function RegistrationRequestsScreen() {
+  const [requests, setRequests] = useState<RegistrationRequest[]>([]);
+  const [selectedRoles, setSelectedRoles] = useState<Record<number, UserRole>>(
+    {},
+  );
+  const [assignmentTeacher, setAssignmentTeacher] = useState<{
+    id: number;
+    fullName: string;
+  } | null>(null);
+
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [selectedBatchIds, setSelectedBatchIds] = useState<number[]>([]);
+  const [assigning, setAssigning] = useState(false);
+  const [batchLoading, setBatchLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [processingId, setProcessingId] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const isInitialized = useAppSelector((state) => state.auth.isInitialized);
+
+  const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
+
+  function toggleBatchSelection(batchId: number) {
+    setSelectedBatchIds((previous) =>
+      previous.includes(batchId)
+        ? previous.filter((id) => id !== batchId)
+        : [...previous, batchId],
+    );
+  }
+
+  async function handleAssignBatches() {
+    if (!assignmentTeacher || selectedBatchIds.length === 0) return;
+
+    try {
+      setAssigning(true);
+      setError("");
+
+      await Promise.all(
+        selectedBatchIds.map((batchId) =>
+          apiRequest(
+            `/api/batches/${batchId}/teachers/${assignmentTeacher.id}`,
+            { method: "POST" },
+          ),
+        ),
+      );
+
+      setAssignmentTeacher(null);
+      setSelectedBatchIds([]);
+      setSuccess("Teacher assigned to selected batches successfully.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to assign teacher to batches.",
+      );
+    } finally {
+      setAssigning(false);
+    }
+  }
+  const fetchRequests = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await apiRequest<RegistrationRequest[]>(
+        "/api/super-admin/registration-requests",
+      );
+
+      setRequests(data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load registration requests.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  const fetchAvailableBatches = async () => {
+    try {
+      setBatchLoading(true);
+
+      const data = await apiRequest<Batch[]>("/api/batches");
+
+      setBatches(data.filter((batch) => batch.isActive));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load batches.");
+    } finally {
+      setBatchLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isInitialized) return;
+
+    if (!isAuthenticated) {
+      setLoading(false);
+      setError("Please login to access registration requests.");
+      return;
+    }
+
+    void fetchRequests();
+  }, [isInitialized, isAuthenticated, fetchRequests]);
+
+  async function handleApprove(requestId: number) {
+    try {
+      setProcessingId(requestId);
+      setError("");
+      setSuccess("");
+
+      const selectedRole = selectedRoles[requestId] ?? "TEACHER";
+      const request = requests.find((item) => item.id === requestId);
+
+      const approvalResponse = await apiRequest<ApproveRegistrationResponse>(
+        `/api/super-admin/registration-requests/${requestId}/approve`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ role: selectedRole }),
+        },
+      );
+      setRequests((previous) =>
+        previous.filter((item) => item.id !== requestId),
+      );
+
+      setSuccess("Registration request approved successfully.");
+
+      if (selectedRole === "TEACHER" && request) {
+        setAssignmentTeacher({
+          id: approvalResponse.userId,
+          fullName: request.fullName,
+        });
+
+        setSelectedBatchIds([]);
+        await fetchAvailableBatches();
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to approve request.",
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  }
+
+  async function handleReject(requestId: number) {
+    try {
+      setProcessingId(requestId);
+      setError("");
+      setSuccess("");
+
+      await apiRequest(
+        `/api/super-admin/registration-requests/${requestId}/reject`,
+        { method: "PATCH" },
+      );
+
+      setRequests((previous) =>
+        previous.filter((request) => request.id !== requestId),
+      );
+      setSuccess("Registration request rejected successfully.");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to reject request.",
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 15 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: "easeOut" }}
+      className="fix space-y-5 py-5"
+    >
+      {/* Header */}
+      <div>
+        <h1 className="text-xl font-bold text-text-primary">
+          Registration Requests
+        </h1>
+        <p className="mt-1 text-sm text-text-muted">
+          Review and manage new account registration requests.
+        </p>
+      </div>
+
+      {/* Overview */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.97 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ delay: 0.1, duration: 0.3 }}
+        className="rounded-xl border border-border bg-surface p-4 shadow-sm"
+      >
+        <p className="text-sm text-text-muted">Pending Requests</p>
+        <p className="mt-1 text-2xl font-bold text-primary">
+          {requests.length}
+        </p>
+      </motion.div>
+
+      {/* Feedback */}
+      <AnimatePresence mode="sync">
+        {error && (
+          <motion.div
+            key="error"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          >
+            {error}
+          </motion.div>
+        )}
+
+        {success && (
+          <motion.div
+            key="success"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="rounded-lg border border-primary-light bg-primary-light p-3 text-sm text-primary-dark"
+          >
+            {success}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Requests */}
+      {loading ? (
+        <div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-text-muted">
+          Loading registration requests...
+        </div>
+      ) : requests.length === 0 ? (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-xl border border-border bg-surface p-8 text-center shadow-sm"
+        >
+          <p className="font-semibold text-text-primary">No pending requests</p>
+          <p className="mt-1 text-sm text-text-muted">
+            New registration requests will appear here.
+          </p>
+        </motion.div>
+      ) : (
+        <div className="space-y-3">
+          <AnimatePresence mode="popLayout">
+            {requests.map((request, index) => (
+              <motion.div
+                key={request.id}
+                layout
+                initial={{ opacity: 0, y: 20, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, x: -25, scale: 0.97 }}
+                transition={{
+                  duration: 0.25,
+                  delay: index * 0.04,
+                  layout: { duration: 0.25 },
+                }}
+                whileHover={{ y: -2 }}
+                className="rounded-xl border border-border bg-surface p-4 shadow-sm"
+              >
+                {/* User Details */}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <h2 className="font-semibold text-text-primary">
+                      {request.fullName}
+                    </h2>
+
+                    <p className="mt-1 break-all text-sm text-text-secondary">
+                      {request.email}
+                    </p>
+
+                    <p className="mt-2 text-xs text-text-muted">
+                      Submitted:{" "}
+                      {new Date(request.createdAt).toLocaleDateString()}
+                    </p>
+                  </div>
+
+                  <span className="w-fit rounded-full bg-primary-light px-3 py-1 text-xs font-medium text-primary-dark">
+                    Pending
+                  </span>
+                </div>
+
+                {/* Actions */}
+                <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center">
+                  <select
+                    value={selectedRoles[request.id] ?? "TEACHER"}
+                    onChange={(event) =>
+                      setSelectedRoles((previous) => ({
+                        ...previous,
+                        [request.id]: event.target.value as UserRole,
+                      }))
+                    }
+                    disabled={processingId === request.id}
+                    className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary outline-none transition focus:border-primary sm:w-auto"
+                  >
+                    <option value="TEACHER">Teacher</option>
+                    <option value="ADMIN">Admin</option>
+                  </select>
+
+                  <div className="flex gap-2 sm:ml-auto">
+                    <motion.button
+                      type="button"
+                      onClick={() => handleReject(request.id)}
+                      disabled={processingId !== null}
+                      whileHover={{ scale: 1.04 }}
+                      whileTap={{ scale: 0.96 }}
+                      className="flex-1 rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50 sm:flex-none"
+                    >
+                      Reject
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      onClick={() => handleApprove(request.id)}
+                      disabled={processingId !== null}
+                      whileHover={{ scale: 1.04 }}
+                      whileTap={{ scale: 0.96 }}
+                      className="flex-1 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:opacity-50 sm:flex-none"
+                    >
+                      {processingId === request.id
+                        ? "Processing..."
+                        : "Approve"}
+                    </motion.button>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
+      <AnimatePresence>
+        {assignmentTeacher && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-md rounded-2xl bg-surface p-5 shadow-xl"
+            >
+              <h2 className="text-lg font-bold text-text-primary">
+                Assign Batches
+              </h2>
+
+              <p className="mt-1 text-sm text-text-secondary">
+                {assignmentTeacher.fullName} has been approved as a teacher.
+                Select batches to assign.
+              </p>
+
+              <div className="mt-5 max-h-64 space-y-2 overflow-y-auto">
+                {batchLoading ? (
+                  <p className="py-5 text-center text-sm text-text-muted">
+                    Loading batches...
+                  </p>
+                ) : batches.length === 0 ? (
+                  <p className="py-5 text-center text-sm text-text-muted">
+                    No active batches available.
+                  </p>
+                ) : (
+                  batches.map((batch) => (
+                    <label
+                      key={batch.id}
+                      className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3 transition hover:bg-surface-muted"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedBatchIds.includes(batch.id)}
+                        onChange={() => toggleBatchSelection(batch.id)}
+                        disabled={assigning}
+                        className="h-4 w-4 accent-primary"
+                      />
+
+                      <div>
+                        <p className="text-sm font-semibold text-text-primary">
+                          {batch.batchName}
+                        </p>
+                        <p className="text-xs text-text-muted">
+                          {batch.startTime} - {batch.endTime}
+                        </p>
+                      </div>
+                    </label>
+                  ))
+                )}
+              </div>
+
+              <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssignmentTeacher(null);
+                    setSelectedBatchIds([]);
+                  }}
+                  disabled={assigning}
+                  className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-50"
+                >
+                  Skip for Now
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleAssignBatches}
+                  disabled={
+                    assigning || batchLoading || selectedBatchIds.length === 0
+                  }
+                  className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
+                >
+                  {assigning ? "Assigning..." : "Assign Batches"}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}

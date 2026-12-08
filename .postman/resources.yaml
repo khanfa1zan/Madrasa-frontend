@@ -2,6 +2,10 @@
 workspace:
   id: 501d6a9b-89f6-4f90-9125-7d21748366ba
 
+cloudResources:
+  collections:
+    ../postman/collections/Madrasa Management System: 3b760a74-87c2-4a96-9ebd-8f04ce095f56
+
 # All resources in the `postman/` folder are automatically registered in Local View.
 # Point to additional files outside the `postman/` folder to register them individually. Example:
 #localResources:
