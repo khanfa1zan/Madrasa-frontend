@@ -1,5 +1,5 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
-import { apiRequest, ApiError } from "@/lib/api/api-client";
+import { apiRequest, ApiError, refreshSession } from "@/lib/api/api-client";
 import { decodeToken } from "@/lib/auth/decode-token";
 import { setAccessToken } from "@/lib/auth/token-store";
 import type { LoginResponse } from "@/types/user";
@@ -53,13 +53,13 @@ export const restoreSession = createAsyncThunk<
   { rejectValue: string }
 >("auth/restoreSession", async (_, { rejectWithValue }) => {
   try {
-    const response = await apiRequest<LoginResponse>("/api/auth/refresh", {
-      method: "POST",
-    });
+    const response = await refreshSession();
+
+    if (!response?.accessToken) {
+      return rejectWithValue("Session expired or unavailable");
+    }
 
     const user = decodeToken(response.accessToken);
-
-    setAccessToken(response.accessToken);
 
     return {
       user,

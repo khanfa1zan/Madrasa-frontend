@@ -38,41 +38,53 @@ async function fetchCsrfToken(): Promise<CsrfTokenResponse> {
   return response.json() as Promise<CsrfTokenResponse>;
 }
 
-async function refreshAccessToken(): Promise<boolean> {
-  try {
-    const csrf = await fetchCsrfToken();
+export function refreshSession(): Promise<RefreshResponse | null> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const csrf = await fetchCsrfToken();
 
-    const response = await fetch(`${env.apiBaseUrl}/api/auth/refresh`, {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        Accept: "application/json",
-        [csrf.headerName]: csrf.token,
-      },
-      cache: "no-store",
+        const response = await fetch(`${env.apiBaseUrl}/api/auth/refresh`, {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+            [csrf.headerName]: csrf.token,
+          },
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          setAccessToken(null);
+          return null;
+        }
+
+        const data = (await response.json()) as RefreshResponse;
+
+        if (!data.accessToken) {
+          setAccessToken(null);
+          return null;
+        }
+
+        setAccessToken(data.accessToken);
+        return data;
+      } catch {
+        setAccessToken(null);
+        return null;
+      }
+    })().finally(() => {
+      refreshPromise = null;
     });
-
-    if (!response.ok) {
-      setAccessToken(null);
-      return false;
-    }
-
-    const data = (await response.json()) as RefreshResponse;
-
-    if (!data.accessToken) {
-      setAccessToken(null);
-      return false;
-    }
-
-    setAccessToken(data.accessToken);
-    return true;
-  } catch {
-    setAccessToken(null);
-    return false;
   }
+
+  return refreshPromise;
 }
 
-let refreshPromise: Promise<boolean> | null = null;
+async function refreshAccessToken(): Promise<RefreshResponse | null> {
+  return refreshSession();
+}
+
+let refreshPromise: Promise<RefreshResponse | null> | null = null;
 
 async function requestWithToken(
   path: string,
@@ -196,7 +208,7 @@ export async function apiRequest<T>(
 
     const refreshed = await refreshPromise;
 
-    if (refreshed) {
+    if (refreshed?.accessToken) {
       const retryResponse = await requestWithToken(path, options);
       return parseResponse<T>(retryResponse);
     }
