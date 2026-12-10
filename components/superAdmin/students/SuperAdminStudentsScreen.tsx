@@ -1,0 +1,542 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { apiRequest } from "@/lib/api/api-client";
+
+import StudentList from "@/components/teacher/students/StudentList";
+import type { Student } from "@/components/teacher/students/StudentScreen";
+import type { AddStudentData } from "@/components/teacher/students/AddStudentModal";
+import StudentSuccessModal from "@/components/teacher/students/StudentSuccessModal";
+import StudentRemovedToast from "@/components/teacher/students/StudentRemovedToast";
+import StudentUpdatedToast from "@/components/teacher/students/StudentUpdatedToast";
+
+interface Batch {
+  id: number;
+  batchName: string;
+  startTime: string;
+  endTime: string;
+  isActive: boolean;
+}
+
+interface StudentResponse {
+  id: number;
+  fullName: string;
+  address: string;
+  parentWhatsapp: string;
+  batchId: number;
+  gender: "BOY" | "GIRL";
+  qrToken: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+interface UploadUrlResponse {
+  workerUrl: string;
+  objectKey: string;
+  uploadTicket: string;
+  contentType: string;
+  expiresInSeconds: number;
+}
+
+interface PendingStudentUpload {
+  student: StudentResponse;
+  batchId: number;
+  data: AddStudentData;
+  completed: Set<string>;
+}
+
+export default function SuperAdminStudentsScreen() {
+  const pendingStudentRef = useRef<PendingStudentUpload | null>(null);
+
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const batchIdFromUrl = Number(searchParams.get("batchId"));
+
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
+
+  const [students, setStudents] = useState<Student[]>([]);
+  const [search, setSearch] = useState("");
+
+  const [loadingBatches, setLoadingBatches] = useState(true);
+  const [loadingStudents, setLoadingStudents] = useState(false);
+  const [error, setError] = useState("");
+
+  const [successStudent, setSuccessStudent] = useState<Student | null>(null);
+  const [deletedStudent, setDeletedStudent] = useState<Student | null>(null);
+  const [updatedStudent, setUpdatedStudent] = useState<Student | null>(null);
+
+  const updateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Fetch all batches for Super Admin
+  useEffect(() => {
+    let active = true;
+
+    async function fetchBatches() {
+      try {
+        setLoadingBatches(true);
+        setError("");
+
+        const response = await apiRequest<Batch[]>("/api/batches");
+
+        if (!active) return;
+
+        setBatches(response);
+      } catch (err) {
+        if (!active) return;
+
+        setError(
+          err instanceof Error ? err.message : "Failed to load batches.",
+        );
+      } finally {
+        if (active) setLoadingBatches(false);
+      }
+    }
+
+    fetchBatches();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Keep selected batch synchronized with URL
+  useEffect(() => {
+    if (loadingBatches) return;
+
+    if (batches.length === 0) {
+      setSelectedBatchId(null);
+      return;
+    }
+
+    const validBatch = batches.some((batch) => batch.id === batchIdFromUrl);
+
+    const initialBatchId = validBatch ? batchIdFromUrl : batches[0].id;
+
+    setSelectedBatchId(initialBatchId);
+
+    if (!validBatch) {
+      router.replace(`${pathname}?batchId=${initialBatchId}`);
+    }
+  }, [batches, batchIdFromUrl, loadingBatches, pathname, router]);
+
+  // Fetch students whenever selected batch changes
+  useEffect(() => {
+    if (selectedBatchId === null) {
+      setStudents([]);
+      return;
+    }
+
+    let active = true;
+
+    async function fetchStudents() {
+      try {
+        setLoadingStudents(true);
+        setError("");
+        setSearch("");
+
+        const response = await apiRequest<StudentResponse[]>(
+          `/api/students/batch/${selectedBatchId}`,
+        );
+
+        if (!active) return;
+
+        const mappedStudents: Student[] = response.map((student) => ({
+          id: student.id,
+          rollNumber: `ST${String(student.id).padStart(3, "0")}`,
+          fullName: student.fullName,
+          address: student.address,
+          parentWhatsApp: student.parentWhatsapp,
+          gender: student.gender,
+          qrToken: student.qrToken,
+        }));
+
+        setStudents(mappedStudents);
+      } catch (err) {
+        if (!active) return;
+
+        setStudents([]);
+        setError(
+          err instanceof Error ? err.message : "Failed to load students.",
+        );
+      } finally {
+        if (active) setLoadingStudents(false);
+      }
+    }
+
+    fetchStudents();
+
+    return () => {
+      active = false;
+    };
+  }, [selectedBatchId]);
+
+  // Cleanup timers
+  useEffect(() => {
+    return () => {
+      if (updateTimerRef.current) clearTimeout(updateTimerRef.current);
+      if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+    };
+  }, []);
+
+  function clearUpdateTimer() {
+    if (updateTimerRef.current) {
+      clearTimeout(updateTimerRef.current);
+      updateTimerRef.current = null;
+    }
+  }
+
+  // Change selected batch and update URL
+  function handleBatchChange(id: number) {
+    setSelectedBatchId(id);
+    setSearch("");
+    router.replace(`/super-admin/students?batchId=${id}`);
+  }
+
+  // Edit student
+  async function handleEditStudent(updatedStudent: Student): Promise<void> {
+    if (selectedBatchId === null) {
+      throw new Error("Please select a batch first.");
+    }
+
+    setError("");
+
+    try {
+      const response = await apiRequest<StudentResponse>(
+        `/api/students/${updatedStudent.id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            fullName: updatedStudent.fullName,
+            address: updatedStudent.address,
+            parentWhatsapp: updatedStudent.parentWhatsApp.replace(/\s/g, ""),
+            batchId: selectedBatchId,
+            gender: updatedStudent.gender,
+          }),
+        },
+      );
+
+      const savedStudent: Student = {
+        id: response.id,
+        rollNumber: `ST${String(response.id).padStart(3, "0")}`,
+        fullName: response.fullName,
+        address: response.address,
+        parentWhatsApp: response.parentWhatsapp,
+        gender: response.gender,
+        qrToken: response.qrToken,
+      };
+
+      setStudents((previous) =>
+        previous.map((student) =>
+          student.id === savedStudent.id ? savedStudent : student,
+        ),
+      );
+
+      clearUpdateTimer();
+      setUpdatedStudent(savedStudent);
+
+      updateTimerRef.current = setTimeout(() => {
+        setUpdatedStudent(null);
+        updateTimerRef.current = null;
+      }, 3000);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to update student.";
+
+      setError(message);
+      throw new Error(message);
+    }
+  }
+
+  // Upload student files to Cloudflare R2
+  async function uploadStudentFile(
+    studentId: number,
+    fileType: "STUDENT_PHOTO" | "AADHAR_FRONT" | "AADHAR_BACK",
+    file: File,
+  ) {
+    const upload = await apiRequest<UploadUrlResponse>(
+      "/api/students/files/upload-url",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          studentId,
+          fileType,
+          contentType: file.type,
+        }),
+      },
+    );
+
+    const uploadResponse = await fetch(upload.workerUrl, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${upload.uploadTicket}`,
+        "Content-Type": upload.contentType,
+      },
+      body: file,
+    });
+
+    if (!uploadResponse.ok) {
+      throw new Error(`Failed to upload ${fileType}.`);
+    }
+
+    await apiRequest<unknown>("/api/students/files/upload-complete", {
+      method: "POST",
+      body: JSON.stringify({
+        studentId,
+        fileType,
+        objectKey: upload.objectKey,
+        uploadTicket: upload.uploadTicket,
+      }),
+    });
+  }
+
+  // Add student
+  async function handleAddStudent(data: AddStudentData) {
+    if (selectedBatchId === null) {
+      throw new Error("Please select a batch first.");
+    }
+
+    let pending = pendingStudentRef.current;
+
+    if (pending) {
+      const previous = pending.data;
+
+      const sameRequest =
+        pending.batchId === selectedBatchId &&
+        previous.fullName === data.fullName &&
+        previous.address === data.address &&
+        previous.parentWhatsApp === data.parentWhatsApp &&
+        previous.gender === data.gender &&
+        previous.photo === data.photo &&
+        previous.aadhaarFront === data.aadhaarFront &&
+        previous.aadhaarBack === data.aadhaarBack;
+
+      if (!sameRequest) {
+        throw new Error(
+          "A previous student creation is incomplete. Retry with the same details and files.",
+        );
+      }
+    } else {
+      const createdStudent = await apiRequest<StudentResponse>(
+        "/api/students",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            fullName: data.fullName,
+            address: data.address,
+            parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
+            batchId: selectedBatchId,
+            gender: data.gender,
+          }),
+        },
+      );
+
+      pending = {
+        student: createdStudent,
+        batchId: selectedBatchId,
+        data,
+        completed: new Set(),
+      };
+
+      pendingStudentRef.current = pending;
+    }
+
+    const studentId = pending.student.id;
+
+    const files = [
+      { type: "STUDENT_PHOTO" as const, file: data.photo },
+      { type: "AADHAR_FRONT" as const, file: data.aadhaarFront },
+      { type: "AADHAR_BACK" as const, file: data.aadhaarBack },
+    ];
+
+    for (const item of files) {
+      if (pending.completed.has(item.type)) continue;
+
+      await uploadStudentFile(studentId, item.type, item.file);
+      pending.completed.add(item.type);
+    }
+
+    const newStudent: Student = {
+      id: pending.student.id,
+      rollNumber: `ST${String(pending.student.id).padStart(3, "0")}`,
+      fullName: pending.student.fullName,
+      address: pending.student.address,
+      parentWhatsApp: pending.student.parentWhatsapp,
+      gender: pending.student.gender,
+      qrToken: pending.student.qrToken,
+    };
+
+    pendingStudentRef.current = null;
+
+    setStudents((previous) => [...previous, newStudent]);
+    setSearch("");
+    setSuccessStudent(newStudent);
+  }
+
+  // Delete student
+  async function handleDeleteStudent(studentId: number): Promise<void> {
+    const deleted = students.find((student) => student.id === studentId);
+
+    if (!deleted) return;
+
+    setError("");
+
+    try {
+      await apiRequest<void>(`/api/students/${studentId}`, {
+        method: "DELETE",
+      });
+
+      setStudents((previous) =>
+        previous.filter((student) => student.id !== studentId),
+      );
+
+      if (deleteTimerRef.current) {
+        clearTimeout(deleteTimerRef.current);
+      }
+
+      setDeletedStudent(deleted);
+
+      deleteTimerRef.current = setTimeout(() => {
+        setDeletedStudent(null);
+        deleteTimerRef.current = null;
+      }, 3000);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to delete student.";
+
+      setError(message);
+      throw new Error(message);
+    }
+  }
+
+  const filteredStudents = students.filter((student) => {
+    const query = search.toLowerCase();
+
+    return (
+      student.fullName.toLowerCase().includes(query) ||
+      student.rollNumber.toLowerCase().includes(query) ||
+      student.address.toLowerCase().includes(query)
+    );
+  });
+
+  const navigation = [
+    { label: "Overview", href: "/super-admin" },
+    { label: "Batches", href: "/super-admin/batches" },
+    { label: "Students", href: "/super-admin/students" },
+    { label: "Attendance", href: "/super-admin/attendance" },
+    { label: "Fees", href: "/super-admin/fees" },
+  ];
+
+  return (
+    <section className="space-y-5 fix pb-24">
+      <div>
+        <h1 className="text-2xl font-semibold">All Students</h1>
+        <p className="mt-1 text-sm text-text-muted">
+          View and manage students across all batches.
+        </p>
+      </div>
+
+      {/* Batch selector */}
+      {!loadingBatches && batches.length > 0 && (
+        <div className="space-y-2">
+          <label htmlFor="student-batch" className="text-sm font-medium">
+            Select Batch
+          </label>
+
+          <select
+            id="student-batch"
+            value={selectedBatchId ?? ""}
+            onChange={(event) => handleBatchChange(Number(event.target.value))}
+            className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary"
+          >
+            {batches.map((batch) => (
+              <option key={batch.id} value={batch.id}>
+                {batch.batchName}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {loadingBatches && (
+        <p className="text-sm text-text-muted">Loading batches...</p>
+      )}
+
+      {!loadingBatches && batches.length === 0 && !error && (
+        <p className="text-sm text-text-muted">No batches found.</p>
+      )}
+
+      {error && <p className="text-sm text-red-500">{error}</p>}
+
+      {loadingStudents ? (
+        <p className="text-sm text-text-muted">Loading students...</p>
+      ) : (
+        selectedBatchId !== null && (
+          <StudentList
+            students={filteredStudents}
+            search={search}
+            onSearchChange={setSearch}
+            onAddStudent={handleAddStudent}
+            onEditStudent={handleEditStudent}
+            onDeleteStudent={handleDeleteStudent}
+          />
+        )
+      )}
+
+      {successStudent && (
+        <StudentSuccessModal
+          student={successStudent}
+          onClose={() => setSuccessStudent(null)}
+        />
+      )}
+
+      {deletedStudent && (
+        <StudentRemovedToast
+          studentName={deletedStudent.fullName}
+          onDismiss={() => {
+            setDeletedStudent(null);
+
+            if (deleteTimerRef.current) {
+              clearTimeout(deleteTimerRef.current);
+              deleteTimerRef.current = null;
+            }
+          }}
+        />
+      )}
+
+      {updatedStudent && (
+        <StudentUpdatedToast studentName={updatedStudent.fullName} />
+      )}
+
+      {/* Super Admin bottom navigation */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface">
+        <div className="mx-auto flex max-w-3xl items-center justify-around px-2 py-3">
+          {navigation.map((item) => {
+            const active = pathname === item.href;
+
+            return (
+              <Link
+                key={item.label}
+                href={
+                  item.label === "Students" && selectedBatchId !== null
+                    ? `/super-admin/students?batchId=${selectedBatchId}`
+                    : item.href
+                }
+                className={`flex flex-col items-center gap-1 text-xs font-medium ${
+                  active ? "text-primary" : "text-text-muted"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </section>
+  );
+}
