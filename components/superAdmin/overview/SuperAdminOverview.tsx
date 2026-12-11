@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
+import SuperAdminBottomNav from "../layout/SuperAdminBottomNav";
 
 interface Batch {
   id: number;
@@ -335,28 +336,7 @@ export default function SuperAdminOverview() {
         )}
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.05)] backdrop-blur">
-        <div className="fix grid grid-cols-5 py-2">
-          {navigation.map((item) => {
-            const selected = pathname === item.href;
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex flex-col items-center gap-1 rounded-lg py-1 text-[10px] font-medium transition ${
-                  selected
-                    ? "text-primary"
-                    : "text-text-muted hover:text-primary"
-                }`}
-              >
-                <span className="text-xl leading-6">{item.icon}</span>
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
+      <SuperAdminBottomNav />
     </div>
   );
 }

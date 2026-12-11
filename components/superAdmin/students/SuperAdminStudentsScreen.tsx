@@ -11,6 +11,7 @@ import type { AddStudentData } from "@/components/teacher/students/AddStudentMod
 import StudentSuccessModal from "@/components/teacher/students/StudentSuccessModal";
 import StudentRemovedToast from "@/components/teacher/students/StudentRemovedToast";
 import StudentUpdatedToast from "@/components/teacher/students/StudentUpdatedToast";
+import SuperAdminBottomNav from "../layout/SuperAdminBottomNav";
 
 interface Batch {
   id: number;
@@ -514,29 +515,7 @@ export default function SuperAdminStudentsScreen() {
       )}
 
       {/* Super Admin bottom navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface">
-        <div className="mx-auto flex max-w-3xl items-center justify-around px-2 py-3">
-          {navigation.map((item) => {
-            const active = pathname === item.href;
-
-            return (
-              <Link
-                key={item.label}
-                href={
-                  item.label === "Students" && selectedBatchId !== null
-                    ? `/super-admin/students?batchId=${selectedBatchId}`
-                    : item.href
-                }
-                className={`flex flex-col items-center gap-1 text-xs font-medium ${
-                  active ? "text-primary" : "text-text-muted"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
+      <SuperAdminBottomNav batchId={selectedBatchId ?? undefined} />
     </section>
   );
 }
