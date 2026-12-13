@@ -4,6 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { apiRequest } from "@/lib/api/api-client";
+import {
+  DashboardSkeleton,
+  LoadingReveal,
+  Skeleton,
+} from "@/components/ui/Skeleton";
 
 import StudentList from "@/components/teacher/students/StudentList";
 import type { Student } from "@/components/teacher/students/StudentScreen";
@@ -297,7 +302,10 @@ export default function SuperAdminStudentsScreen() {
   }
 
   // Add student
-  async function handleAddStudent(data: AddStudentData) {
+  async function handleAddStudent(
+    data: AddStudentData,
+    onProgress?: (statusText: string) => void,
+  ) {
     if (selectedBatchId === null) {
       throw new Error("Please select a batch first.");
     }
@@ -323,6 +331,7 @@ export default function SuperAdminStudentsScreen() {
         );
       }
     } else {
+      onProgress?.("Creating student...");
       const createdStudent = await apiRequest<StudentResponse>(
         "/api/students",
         {
@@ -350,14 +359,27 @@ export default function SuperAdminStudentsScreen() {
     const studentId = pending.student.id;
 
     const files = [
-      { type: "STUDENT_PHOTO" as const, file: data.photo },
-      { type: "AADHAR_FRONT" as const, file: data.aadhaarFront },
-      { type: "AADHAR_BACK" as const, file: data.aadhaarBack },
+      {
+        type: "STUDENT_PHOTO" as const,
+        file: data.photo,
+        label: "Uploading photo (1/3)...",
+      },
+      {
+        type: "AADHAR_FRONT" as const,
+        file: data.aadhaarFront,
+        label: "Uploading Aadhaar front (2/3)...",
+      },
+      {
+        type: "AADHAR_BACK" as const,
+        file: data.aadhaarBack,
+        label: "Uploading Aadhaar back (3/3)...",
+      },
     ];
 
     for (const item of files) {
       if (pending.completed.has(item.type)) continue;
 
+      onProgress?.(item.label);
       await uploadStudentFile(studentId, item.type, item.file);
       pending.completed.add(item.type);
     }
@@ -465,7 +487,16 @@ export default function SuperAdminStudentsScreen() {
       )}
 
       {loadingBatches && (
-        <p className="text-sm text-text-muted">Loading batches...</p>
+        <div
+          role="status"
+          aria-busy="true"
+          aria-label="Loading batches..."
+          className="space-y-2"
+        >
+          <span className="sr-only">Loading batches...</span>
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-12 w-full rounded-xl" />
+        </div>
       )}
 
       {!loadingBatches && batches.length === 0 && !error && (
@@ -475,17 +506,19 @@ export default function SuperAdminStudentsScreen() {
       {error && <p className="text-sm text-red-500">{error}</p>}
 
       {loadingStudents ? (
-        <p className="text-sm text-text-muted">Loading students...</p>
+        <DashboardSkeleton variant="students" />
       ) : (
         selectedBatchId !== null && (
-          <StudentList
-            students={filteredStudents}
-            search={search}
-            onSearchChange={setSearch}
-            onAddStudent={handleAddStudent}
-            onEditStudent={handleEditStudent}
-            onDeleteStudent={handleDeleteStudent}
-          />
+          <LoadingReveal>
+            <StudentList
+              students={filteredStudents}
+              search={search}
+              onSearchChange={setSearch}
+              onAddStudent={handleAddStudent}
+              onEditStudent={handleEditStudent}
+              onDeleteStudent={handleDeleteStudent}
+            />
+          </LoadingReveal>
         )
       )}
 
@@ -515,7 +548,7 @@ export default function SuperAdminStudentsScreen() {
       )}
 
       {/* Super Admin bottom navigation */}
-      <SuperAdminBottomNav batchId={selectedBatchId ?? undefined} />
+      {/* <SuperAdminBottomNav batchId={selectedBatchId ?? undefined} /> */}
     </section>
   );
 }

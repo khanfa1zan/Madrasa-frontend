@@ -2,6 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, ApiError } from "@/lib/api/api-client";
+import LoadingButton from "@/components/ui/LoadingButton";
+import {
+  CardSkeleton,
+  LoadingReveal,
+  TableSkeleton,
+} from "@/components/ui/Skeleton";
+import { useToast } from "@/providers/ToastProvider";
 
 type AttendanceStatus = "PRESENT" | "ABSENT" | null;
 type Gender = "BOY" | "GIRL";
@@ -59,6 +66,7 @@ function isSunday(date: string): boolean {
 }
 
 export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
+  const { showToast } = useToast();
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -69,11 +77,11 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
   const [filter, setFilter] = useState("ALL");
 
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
-
   const [selectedIssues, setSelectedIssues] = useState<string[]>([]);
 
   const [formattedDate, setFormattedDate] = useState("");
   const [formattedDay, setFormattedDay] = useState("");
+
   const today = getLocalDate();
   const holiday = isSunday(today);
 
@@ -155,10 +163,9 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
     );
   }
 
+  // Uniform issue can now be selected directly.
   function openUniformPopup(student: Student) {
-    if (student.alreadyMarked || student.status !== "PRESENT") {
-      return;
-    }
+    if (student.alreadyMarked || holiday) return;
 
     setSelectedStudent(student);
     setSelectedIssues(student.uniformIssues);
@@ -172,14 +179,16 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
     );
   }
 
+  // Saving uniform issues automatically marks the student PRESENT.
   function saveUniformIssues() {
     if (!selectedStudent) return;
 
     setStudents((current) =>
       current.map((student) =>
-        student.id === selectedStudent.id
+        student.id === selectedStudent.id && !student.alreadyMarked
           ? {
               ...student,
+              status: "PRESENT",
               uniformIssues: selectedIssues,
             }
           : student,
@@ -187,6 +196,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
     );
 
     setSelectedStudent(null);
+    setSelectedIssues([]);
   }
 
   async function submitAttendance() {
@@ -194,6 +204,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
       setError("Sunday is a holiday. Attendance cannot be submitted.");
       return;
     }
+
     const pendingStudents = students.filter(
       (student) => !student.alreadyMarked,
     );
@@ -256,13 +267,23 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
       );
 
       setSuccess("Attendance submitted successfully.");
+      showToast({
+        variant: "success",
+        title: "Attendance submitted",
+        description: `Recorded attendance for ${pendingStudents.length} student(s).`,
+      });
     } catch (err) {
+      let message = "Unable to submit attendance. Please try again.";
       if (err instanceof ApiError) {
         const data = err.data as { message?: string } | null;
-        setError(data?.message ?? "Unable to submit attendance.");
-      } else {
-        setError("Unable to submit attendance. Please try again.");
+        message = data?.message ?? "Unable to submit attendance.";
       }
+      setError(message);
+      showToast({
+        variant: "error",
+        title: "Attendance submission failed",
+        description: message,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -294,8 +315,13 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-border bg-surface p-10 text-center text-sm text-text-muted">
-        Loading students and attendance...
+      <div className="space-y-4">
+        <CardSkeleton lines={2} />
+        <TableSkeleton
+          rows={5}
+          columns={4}
+          label="Loading students and attendance..."
+        />
       </div>
     );
   }
@@ -315,7 +341,8 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
   }
 
   return (
-    <section className="space-y-4">
+    <LoadingReveal>
+      <section className="space-y-4">
       <div className="inline-flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
         <span className="flex size-10 items-center justify-center rounded-xl bg-primary-light text-primary">
           ♟
@@ -348,6 +375,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
           Sunday is a holiday. Student attendance cannot be marked today.
         </div>
       )}
+
       {error && (
         <p className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>
       )}
@@ -442,11 +470,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
                 <td className="px-2 py-4 text-center">
                   <button
-                    disabled={
-                      holiday ||
-                      student.alreadyMarked ||
-                      student.status !== "PRESENT"
-                    }
+                    disabled={holiday || student.alreadyMarked}
                     onClick={() => openUniformPopup(student)}
                     aria-label={`Select uniform issues for ${student.name}`}
                     className={`size-9 rounded-xl border-2 text-lg ${
@@ -470,19 +494,20 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
         )}
       </div>
 
-      <button
+      <LoadingButton
+        type="button"
         onClick={submitAttendance}
-        disabled={holiday || !canSubmit || submitting}
+        isLoading={submitting}
+        loadingText="Submitting..."
+        disabled={holiday || !canSubmit}
         className="w-full rounded-2xl bg-primary px-4 py-5 text-base font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {holiday
           ? "Sunday Holiday — Attendance Unavailable"
-          : submitting
-            ? "Submitting..."
-            : pendingCount === 0
-              ? "✓ Attendance Already Submitted"
-              : "✓ Submit Batch Attendance"}
-      </button>
+          : pendingCount === 0
+            ? "✓ Attendance Already Submitted"
+            : "✓ Submit Batch Attendance"}
+      </LoadingButton>
 
       {selectedStudent && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
@@ -530,7 +555,10 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
             <div className="mt-6 flex gap-3">
               <button
-                onClick={() => setSelectedStudent(null)}
+                onClick={() => {
+                  setSelectedStudent(null);
+                  setSelectedIssues([]);
+                }}
                 className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold"
               >
                 Cancel
@@ -547,5 +575,6 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
         </div>
       )}
     </section>
+    </LoadingReveal>
   );
 }

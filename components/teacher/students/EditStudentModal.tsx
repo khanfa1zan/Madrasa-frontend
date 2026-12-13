@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import LoadingButton from "@/components/ui/LoadingButton";
 import type { Student } from "@/components/teacher/students/StudentScreen";
 
 interface EditStudentModalProps {
@@ -170,13 +171,14 @@ export default function EditStudentModal({
               Cancel
             </button>
 
-            <button
+            <LoadingButton
               type="submit"
-              disabled={saving}
+              isLoading={saving}
+              loadingText="Updating..."
               className="rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {saving ? "Saving..." : "Save Changes"}
-            </button>
+              Save Changes
+            </LoadingButton>
           </div>
         </form>
       </div>

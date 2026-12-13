@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { Provider } from "react-redux";
 import { makeStore, type AppStore } from "@/lib/store/store";
+import { PageTransitionProvider } from "./PageTransitionProvider";
 import SessionInitializer from "./SessionInitializer";
+import { ToastProvider } from "./ToastProvider";
 
 interface StoreProviderProps {
   children: React.ReactNode;
@@ -23,7 +25,9 @@ export default function StoreProvider({ children }: StoreProviderProps) {
   return (
     <Provider store={store}>
       <SessionInitializer />
-      {children}
+      <ToastProvider>
+        <PageTransitionProvider>{children}</PageTransitionProvider>
+      </ToastProvider>
     </Provider>
   );
 }

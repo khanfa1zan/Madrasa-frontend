@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { FeeStudent } from "@/components/teacher/fees/FeesList";
+import LoadingButton from "@/components/ui/LoadingButton";
 
 export interface FeeMonth {
   id: number;
@@ -13,7 +14,7 @@ interface MarkPaidModalProps {
   student: FeeStudent;
   overdueMonths: FeeMonth[];
   onClose: () => void;
-  onConfirm: (selectedMonths: FeeMonth[]) => void;
+  onConfirm: (selectedMonths: FeeMonth[]) => Promise<void> | void;
 }
 
 const MONTHLY_FEE = 300;
@@ -25,6 +26,8 @@ export default function MarkPaidModal({
   onConfirm,
 }: MarkPaidModalProps) {
   const [selectedMonths, setSelectedMonths] = useState<string[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const totalAmount = useMemo(
     () => selectedMonths.length * MONTHLY_FEE,
@@ -32,6 +35,8 @@ export default function MarkPaidModal({
   );
 
   function toggleMonth(feeMonth: string) {
+    if (submitting) return;
+
     setSelectedMonths((current) =>
       current.includes(feeMonth)
         ? current.filter((month) => month !== feeMonth)
@@ -39,19 +44,35 @@ export default function MarkPaidModal({
     );
   }
 
-  function handleConfirm() {
-    if (selectedMonths.length === 0) return;
+  async function handleConfirm() {
+    if (selectedMonths.length === 0 || submitting) return;
 
     const monthsToPay = overdueMonths.filter((month) =>
       selectedMonths.includes(month.feeMonth),
     );
 
-    onConfirm(monthsToPay);
+    try {
+      setSubmitting(true);
+      setError("");
+      await onConfirm(monthsToPay);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to mark fees as paid.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 sm:items-center sm:p-4">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface p-5 sm:rounded-2xl">
+    <div
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      onClick={() => !submitting && onClose()}
+    >
+      <div
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface p-5 sm:rounded-2xl"
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="mb-5 flex items-start justify-between">
           <div>
             <h2 className="text-lg font-bold">Mark Fees as Paid</h2>
@@ -62,9 +83,10 @@ export default function MarkPaidModal({
 
           <button
             type="button"
+            disabled={submitting}
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg px-3 py-1 text-xl text-text-muted hover:bg-surface-muted"
+            className="rounded-lg px-3 py-1 text-xl text-text-muted hover:bg-surface-muted disabled:opacity-50"
           >
             ×
           </button>
@@ -88,6 +110,7 @@ export default function MarkPaidModal({
 
                 <input
                   type="checkbox"
+                  disabled={submitting}
                   checked={selectedMonths.includes(month.feeMonth)}
                   onChange={() => toggleMonth(month.feeMonth)}
                   className="h-4 w-4 accent-primary"
@@ -109,23 +132,35 @@ export default function MarkPaidModal({
           </div>
         </div>
 
+        {error && (
+          <p
+            role="alert"
+            className="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600"
+          >
+            {error}
+          </p>
+        )}
+
         <div className="flex gap-3">
           <button
             type="button"
+            disabled={submitting}
             onClick={onClose}
-            className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold"
+            className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold disabled:opacity-50"
           >
             Cancel
           </button>
 
-          <button
+          <LoadingButton
             type="button"
+            isLoading={submitting}
+            loadingText="Submitting..."
             disabled={selectedMonths.length === 0}
             onClick={handleConfirm}
             className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             Confirm Payment
-          </button>
+          </LoadingButton>
         </div>
       </div>
     </div>

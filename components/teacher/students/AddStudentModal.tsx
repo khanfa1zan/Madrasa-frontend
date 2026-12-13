@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import LoadingButton from "@/components/ui/LoadingButton";
+import Spinner from "@/components/ui/Spinner";
 
 export interface AddStudentData {
   fullName: string;
@@ -15,7 +17,10 @@ export interface AddStudentData {
 interface AddStudentModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: AddStudentData) => Promise<void>;
+  onSubmit: (
+    data: AddStudentData,
+    onProgress?: (statusText: string) => void,
+  ) => Promise<void>;
 }
 
 export default function AddStudentModal({
@@ -35,6 +40,7 @@ export default function AddStudentModal({
 
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [progressLabel, setProgressLabel] = useState("");
 
   if (!isOpen) return null;
 
@@ -70,6 +76,7 @@ export default function AddStudentModal({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
     setError("");
 
     if (!photo || !aadhaarFront || !aadhaarBack) {
@@ -84,27 +91,32 @@ export default function AddStudentModal({
 
     try {
       setIsSubmitting(true);
+      setProgressLabel("Creating student...");
 
-      await onSubmit({
-        fullName: fullName.trim(),
-        address: address.trim(),
-        parentWhatsApp: `+91${phone}`,
-        gender,
-        photo,
-        aadhaarFront,
-        aadhaarBack,
-      });
+      await onSubmit(
+        {
+          fullName: fullName.trim(),
+          address: address.trim(),
+          parentWhatsApp: `+91${phone}`,
+          gender,
+          photo,
+          aadhaarFront,
+          aadhaarBack,
+        },
+        (statusText) => setProgressLabel(statusText),
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add student.");
     } finally {
       setIsSubmitting(false);
+      setProgressLabel("");
     }
   }
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={() => !isSubmitting && onClose()}
     >
       <div
         className="my-auto flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-xl bg-surface shadow-xl"
@@ -282,6 +294,17 @@ export default function AddStudentModal({
             </div>
           </div>
 
+          {isSubmitting && progressLabel && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-2.5 rounded-xl border border-primary/20 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-medium text-primary-dark"
+            >
+              <Spinner size="xs" />
+              <span>{progressLabel}</span>
+            </div>
+          )}
+
           {error && (
             <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
               {error}
@@ -299,13 +322,14 @@ export default function AddStudentModal({
               Cancel
             </button>
 
-            <button
+            <LoadingButton
               type="submit"
-              disabled={isSubmitting}
+              isLoading={isSubmitting}
+              loadingText={progressLabel || "Uploading..."}
               className="rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? "Saving..." : "Save Student"}
-            </button>
+              Save Student
+            </LoadingButton>
           </div>
 
           <p className="text-center text-xs text-text-muted">

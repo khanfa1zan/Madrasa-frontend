@@ -1,6 +1,11 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { AuthenticatedUser } from "@/types/user";
-import { loginUser, logoutUser, restoreSession } from "./authThunks";
+import {
+  loginUser,
+  logoutUser,
+  restoreSession,
+  loginWithGoogle,
+} from "./authThunks";
 
 interface AuthState {
   user: AuthenticatedUser | null;
@@ -105,6 +110,23 @@ const authSlice = createSlice({
         state.isInitialized = true;
         state.status = "idle";
         state.error = null;
+      })
+      // Google Login
+      .addCase(loginWithGoogle.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
+      })
+      .addCase(loginWithGoogle.fulfilled, (state, action) => {
+        state.user = action.payload.user;
+        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
+        state.isInitialized = true;
+        state.status = "idle";
+        state.error = null;
+      })
+      .addCase(loginWithGoogle.rejected, (state, action) => {
+        state.status = "failed";
+        state.error = action.payload ?? "Google login failed";
       });
   },
 });

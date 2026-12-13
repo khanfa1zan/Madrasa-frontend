@@ -21,6 +21,7 @@ interface RefreshResponse {
   accessToken: string;
   tokenType: string;
   expiresIn: number;
+  name: string;
 }
 
 async function fetchCsrfToken(): Promise<CsrfTokenResponse> {
@@ -38,6 +39,9 @@ async function fetchCsrfToken(): Promise<CsrfTokenResponse> {
   return response.json() as Promise<CsrfTokenResponse>;
 }
 
+let refreshPromise: Promise<RefreshResponse | null> | null = null;
+
+// All refresh operations share this function.
 export function refreshSession(): Promise<RefreshResponse | null> {
   if (!refreshPromise) {
     refreshPromise = (async () => {
@@ -68,8 +72,9 @@ export function refreshSession(): Promise<RefreshResponse | null> {
 
         setAccessToken(data.accessToken);
         return data;
-      } catch {
+      } catch (error) {
         setAccessToken(null);
+        console.error("Session refresh failed:", error);
         return null;
       }
     })().finally(() => {
@@ -79,12 +84,6 @@ export function refreshSession(): Promise<RefreshResponse | null> {
 
   return refreshPromise;
 }
-
-async function refreshAccessToken(): Promise<RefreshResponse | null> {
-  return refreshSession();
-}
-
-let refreshPromise: Promise<RefreshResponse | null> | null = null;
 
 async function requestWithToken(
   path: string,
@@ -121,26 +120,11 @@ async function requestWithToken(
   });
 }
 
-function getApiErrorMessage(data: unknown, status: number): string {
-  if (typeof data === "string" && data.trim()) {
-    return data.trim();
-  }
-
-  if (data && typeof data === "object") {
-    const errorData = data as Record<string, unknown>;
-
-    for (const key of ["message", "error", "detail", "title"]) {
-      if (typeof errorData[key] === "string" && errorData[key]) {
-        return errorData[key];
-      }
-    }
-  }
-
-  return `API request failed with status ${status}`;
-}
-
 async function parseResponse<T>(response: Response): Promise<T> {
-  if (response.status === 204) {
+  if (
+    response.status === 204 ||
+    response.headers.get("content-length") === "0"
+  ) {
     if (!response.ok) {
       throw new ApiError(
         `API request failed with status ${response.status}`,
@@ -152,34 +136,28 @@ async function parseResponse<T>(response: Response): Promise<T> {
     return undefined as T;
   }
 
-  const rawText = await response.text();
+  const responseText = await response.text();
 
-  let data: unknown = rawText;
+  let data: unknown = null;
 
-  if (rawText.trim()) {
+  if (responseText.trim()) {
     try {
-      data = JSON.parse(rawText);
+      data = JSON.parse(responseText);
     } catch {
-      // Keep the original plain-text response.
-      data = rawText;
+      data = responseText.trim();
     }
   }
 
   if (!response.ok) {
-    let message = `API request failed with status ${response.status}`;
-
-    if (typeof data === "string" && data.trim()) {
-      message = data.trim();
-    } else if (data && typeof data === "object") {
-      const errorData = data as Record<string, unknown>;
-
-      for (const key of ["message", "error", "detail", "title"]) {
-        if (typeof errorData[key] === "string" && errorData[key].trim()) {
-          message = errorData[key];
-          break;
-        }
-      }
-    }
+    const message =
+      typeof data === "string"
+        ? data
+        : typeof data === "object" &&
+            data !== null &&
+            "message" in data &&
+            typeof data.message === "string"
+          ? data.message
+          : `API request failed with status ${response.status}`;
 
     throw new ApiError(message, response.status, data);
   }
@@ -200,13 +178,7 @@ export async function apiRequest<T>(
   ];
 
   if (response.status === 401 && !excludedPaths.includes(path)) {
-    if (!refreshPromise) {
-      refreshPromise = refreshAccessToken().finally(() => {
-        refreshPromise = null;
-      });
-    }
-
-    const refreshed = await refreshPromise;
+    const refreshed = await refreshSession();
 
     if (refreshed?.accessToken) {
       const retryResponse = await requestWithToken(path, options);

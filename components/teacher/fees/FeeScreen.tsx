@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
+import { DashboardSkeleton, LoadingReveal } from "@/components/ui/Skeleton";
+import { useToast } from "@/providers/ToastProvider";
 
 import FeesList, { type FeeStudent } from "@/components/teacher/fees/FeesList";
 import MarkPaidModal, {
@@ -57,6 +59,7 @@ function changeMonth(month: string, amount: number) {
 export default function FeesScreen() {
   const searchParams = useSearchParams();
   const batchId = searchParams.get("batchId");
+  const { showToast } = useToast();
 
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth);
   const [students, setStudents] = useState<FeeStudent[]>([]);
@@ -198,11 +201,23 @@ export default function FeesScreen() {
         remainingAmount: remainingMonths.length * MONTHLY_FEE,
       });
 
+      showToast({
+        variant: "success",
+        title: "Payment recorded",
+        description: `${selectedStudent.fullName} · ${selectedMonths.length} month(s) marked paid.`,
+      });
+
       setSelectedStudent(null);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to mark fees as paid.",
-      );
+      const message =
+        err instanceof Error ? err.message : "Failed to mark fees as paid.";
+      setError(message);
+      showToast({
+        variant: "error",
+        title: "Payment failed",
+        description: message,
+      });
+      throw err instanceof Error ? err : new Error(message);
     }
   }
 
@@ -283,13 +298,9 @@ export default function FeesScreen() {
       )}
 
       {loading ? (
-        <div className="space-y-3 py-6">
-          <div className="h-20 animate-pulse rounded-xl bg-surface-muted" />
-          <div className="h-12 animate-pulse rounded-xl bg-surface-muted" />
-          <div className="h-40 animate-pulse rounded-xl bg-surface-muted" />
-        </div>
+        <DashboardSkeleton variant="fees" />
       ) : (
-        <>
+        <LoadingReveal>
           {!error && students.length === 0 && (
             <p className="py-8 text-center text-sm text-text-muted">
               No fee records found for this batch and month.
@@ -297,7 +308,7 @@ export default function FeesScreen() {
           )}
 
           <FeesList students={students} onMarkPaid={setSelectedStudent} />
-        </>
+        </LoadingReveal>
       )}
 
       {selectedStudent && (

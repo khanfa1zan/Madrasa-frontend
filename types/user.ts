@@ -9,6 +9,7 @@ export interface User {
 
 export interface AuthenticatedUser {
   id: number;
+  fullName: string;
   email: string;
   role: UserRole;
 }
@@ -17,4 +18,5 @@ export interface LoginResponse {
   accessToken: string;
   tokenType: string;
   expiresIn: number;
+  name: string;
 }

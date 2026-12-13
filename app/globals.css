@@ -97,3 +97,35 @@ body {
     padding-inline: 0;
   }
 }
+
+/* ==============================
+   5. Skeleton Shimmer Utility
+================================= */
+
+@keyframes madrasa-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background-color: #e4efe9;
+  background-image: linear-gradient(
+    90deg,
+    rgba(228, 239, 233, 0.9) 0%,
+    rgba(246, 250, 248, 0.95) 50%,
+    rgba(228, 239, 233, 0.9) 100%
+  );
+  background-size: 200% 100%;
+  animation: madrasa-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+    background-image: none;
+  }
+}

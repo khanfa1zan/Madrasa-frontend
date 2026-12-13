@@ -5,6 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
+import {
+  DashboardSkeleton,
+  LoadingReveal,
+  Skeleton,
+} from "@/components/ui/Skeleton";
+import Spinner from "@/components/ui/Spinner";
+import { useToast } from "@/providers/ToastProvider";
 
 import FeesList, { type FeeStudent } from "@/components/teacher/fees/FeesList";
 import MarkPaidModal, {
@@ -83,6 +90,7 @@ function formatCurrency(amount: number) {
 
 export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
   const pathname = usePathname();
+  const { showToast } = useToast();
 
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth);
   const [summary, setSummary] = useState<FeeSummary | null>(null);
@@ -231,6 +239,12 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
         remainingAmount: remainingMonths.length * MONTHLY_FEE,
       });
 
+      showToast({
+        variant: "success",
+        title: "Payment recorded",
+        description: `${selectedStudent.fullName} · ${selectedMonths.length} month(s) marked paid.`,
+      });
+
       setSelectedStudent(null);
 
       // Refresh the selected month's financial summary.
@@ -243,9 +257,15 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
         // Payment is already successful; keep the existing summary if refresh fails.
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to mark fees as paid.",
-      );
+      const message =
+        err instanceof Error ? err.message : "Failed to mark fees as paid.";
+      setError(message);
+      showToast({
+        variant: "error",
+        title: "Payment failed",
+        description: message,
+      });
+      throw err instanceof Error ? err : new Error(message);
     }
   }
 
@@ -294,18 +314,27 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
             <h2 className="text-base font-bold text-text-primary">
               Financial Summary
             </h2>
-            <p className="mt-1 text-xs text-text-muted">
-              {formatMonth(feeMonth)}
-            </p>
+            <div className="mt-1 flex items-center gap-2">
+              <p className="text-xs text-text-muted">{formatMonth(feeMonth)}</p>
+              {loading && summary && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                  <Spinner size="xs" />
+                  Updating...
+                </span>
+              )}
+            </div>
           </div>
 
           {loading && !summary ? (
-            <div className="grid grid-cols-2 gap-3">
+            <div
+              role="status"
+              aria-busy="true"
+              aria-label="Loading financial summary..."
+              className="grid grid-cols-2 gap-3"
+            >
+              <span className="sr-only">Loading financial summary...</span>
               {[1, 2, 3].map((item) => (
-                <div
-                  key={item}
-                  className="h-24 animate-pulse rounded-xl bg-surface-muted"
-                />
+                <Skeleton key={item} className="h-24 rounded-xl" />
               ))}
             </div>
           ) : (
@@ -401,13 +430,9 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
         )}
 
         {loading ? (
-          <div className="space-y-3 py-6">
-            <div className="h-20 animate-pulse rounded-xl bg-surface-muted" />
-            <div className="h-12 animate-pulse rounded-xl bg-surface-muted" />
-            <div className="h-40 animate-pulse rounded-xl bg-surface-muted" />
-          </div>
+          <DashboardSkeleton variant="fees" />
         ) : (
-          <>
+          <LoadingReveal>
             {!error && students.length === 0 && (
               <p className="py-8 text-center text-sm text-text-muted">
                 No fee records found for this batch and month.
@@ -415,7 +440,7 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
             )}
 
             <FeesList students={students} onMarkPaid={setSelectedStudent} />
-          </>
+          </LoadingReveal>
         )}
 
         {selectedStudent && (
@@ -435,7 +460,7 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
         )}
       </main>
 
-      <SuperAdminBottomNav batchId={batchId} />
+      {/* <SuperAdminBottomNav batchId={batchId} activeItem="Fees" /> */}
     </div>
   );
 }

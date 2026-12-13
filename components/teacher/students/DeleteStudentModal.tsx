@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import LoadingButton from "@/components/ui/LoadingButton";
 import type { Student } from "@/components/teacher/students/StudentScreen";
 
 interface DeleteStudentModalProps {
@@ -72,14 +73,15 @@ export default function DeleteStudentModal({
             Cancel
           </button>
 
-          <button
+          <LoadingButton
             type="button"
             onClick={handleDelete}
-            disabled={deleting}
+            isLoading={deleting}
+            loadingText="Deleting..."
             className="rounded-xl bg-red-600 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
           >
-            {deleting ? "Deleting..." : "Delete"}
-          </button>
+            Delete
+          </LoadingButton>
         </div>
       </div>
     </div>

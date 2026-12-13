@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, apiRequest } from "@/lib/api/api-client";
+import {
+  ListSkeleton,
+  LoadingReveal,
+  TableSkeleton,
+} from "@/components/ui/Skeleton";
 
 type AttendanceStatus = "PRESENT" | "ABSENT";
 
@@ -450,9 +455,20 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
       {/* Attendance Records */}
 
       {loading ? (
-        <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
-          Loading attendance records...
-        </div>
+        filter === "TODAY" ? (
+          <ListSkeleton
+            count={4}
+            variant="compact"
+            label="Loading attendance records..."
+          />
+        ) : (
+          <TableSkeleton
+            rows={5}
+            columns={5}
+            hasSearch={false}
+            label="Loading attendance overview..."
+          />
+        )
       ) : error ? (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
@@ -469,7 +485,7 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
             No attendance records found.
           </div>
         ) : (
-          <div className="space-y-3">
+          <LoadingReveal className="space-y-3">
             {filteredRecords.map((record) => (
               <div
                 key={record.id}
@@ -504,14 +520,15 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
                 </span>
               </div>
             ))}
-          </div>
+          </LoadingReveal>
         )
       ) : matrixRows.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
           No attendance records found.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-surface">
+        <LoadingReveal>
+          <div className="overflow-hidden rounded-xl border border-border bg-surface">
           <div className="border-b border-border px-4 py-3">
             <h3 className="text-sm font-semibold">Attendance Overview</h3>
             <p className="mt-1 text-xs text-text-muted">
@@ -599,6 +616,7 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
             <span className="text-text-muted">— No record</span>
           </div>
         </div>
+        </LoadingReveal>
       )}
     </section>
   );

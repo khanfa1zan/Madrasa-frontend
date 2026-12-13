@@ -1,37 +1,89 @@
-
 "use client";
 
-export interface BatchAttendance {
+import {
+  LoadingReveal,
+  ProfileSkeleton,
+  TableSkeleton,
+} from "@/components/ui/Skeleton";
+
+export interface Batch {
   id: number;
-  name: string;
-  timing: string;
-  presentDays: number;
-  totalDays: number;
-  leaves: number;
+  batchName: string;
+  startTime: string;
+  endTime: string;
+  isActive: boolean;
+}
+
+export interface TeacherMonthlyAttendance {
+  teacherId: number;
+  batchId: number;
+  attendanceDate: string;
+  status: "PRESENT" | "ABSENT" | "H";
 }
 
 interface BatchAttendanceSectionProps {
   month: string;
-  batches: BatchAttendance[];
+  batches: Batch[];
+  selectedBatchId: number | null;
+  attendance: TeacherMonthlyAttendance[];
+  isLoadingBatches: boolean;
+  isLoadingAttendance: boolean;
+  error: string;
   onMonthChange: (month: string) => void;
-  onViewLog: (batchId: number) => void;
+  onSelectBatch: (batchId: number) => void;
+}
+
+function formatTime(time: string) {
+  const [hours, minutes] = time.split(":");
+  return new Date(
+    2000,
+    0,
+    1,
+    Number(hours),
+    Number(minutes),
+  ).toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function getDateLabel(date: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  const value = new Date(year, month - 1, day);
+
+  return {
+    day: day.toString().padStart(2, "0"),
+    weekday: value.toLocaleDateString("en-IN", { weekday: "short" }),
+  };
 }
 
 export default function BatchAttendanceSection({
   month,
   batches,
+  selectedBatchId,
+  attendance,
+  isLoadingBatches,
+  isLoadingAttendance,
+  error,
   onMonthChange,
-  onViewLog,
+  onSelectBatch,
 }: BatchAttendanceSectionProps) {
+  const presentDays = attendance.filter(
+    (item) => item.status === "PRESENT",
+  ).length;
+
+  const absentDays = attendance.filter(
+    (item) => item.status === "ABSENT",
+  ).length;
+
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold">
-            Batch Attendance
-          </h2>
+          <h2 className="text-base font-bold">My Attendance</h2>
           <p className="mt-1 text-xs text-text-muted">
-            Teacher presence and sessions conducted
+            View your attendance batch-wise
           </p>
         </div>
 
@@ -43,71 +95,160 @@ export default function BatchAttendanceSection({
         />
       </div>
 
-      {batches.length === 0 ? (
-        <div className="rounded-xl bg-surface p-6 text-center text-sm text-text-muted">
-          No batch attendance records found.
-        </div>
+      {isLoadingBatches ? (
+        <ProfileSkeleton />
+      ) : batches.length === 0 ? (
+        <p className="rounded-xl bg-surface p-5 text-center text-sm text-text-muted">
+          No batches assigned to you.
+        </p>
       ) : (
-        batches.map((batch) => {
-          const percentage =
-            batch.totalDays === 0
-              ? 0
-              : Math.round(
-                  (batch.presentDays / batch.totalDays) * 100,
-                );
+        <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {batches.map((batch) => {
+              const isSelected = selectedBatchId === batch.id;
 
-          return (
-            <article
-              key={batch.id}
-              className="rounded-xl border border-border bg-surface p-4 shadow-sm"
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-muted text-sm font-bold text-primary">
-                  {batch.id}
-                </span>
-
-                <div>
-                  <h3 className="text-sm font-semibold">
-                    {batch.name}
-                  </h3>
-                  <p className="mt-1 text-[11px] text-text-muted">
-                    {batch.timing}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-lg bg-surface-muted p-3">
-                <div className="flex justify-between gap-2 text-xs">
-                  <span className="text-text-secondary">
-                    Teacher Presence: {batch.presentDays} / {batch.totalDays} Days
-                    {batch.leaves > 0 && ` (${batch.leaves} Leaves)`}
-                  </span>
-
-                  <span className="font-semibold text-primary">
-                    {percentage}%
-                  </span>
-                </div>
-
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-border">
-                  <div
-                    className="h-full rounded-full bg-primary transition-all"
-                    style={{ width: `${percentage}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="mt-3 text-right">
+              return (
                 <button
+                  key={batch.id}
                   type="button"
-                  onClick={() => onViewLog(batch.id)}
-                  className="text-xs font-semibold text-primary hover:underline"
+                  onClick={() => onSelectBatch(batch.id)}
+                  className={`rounded-xl border p-4 text-left transition ${
+                    isSelected
+                      ? "border-primary bg-primary/5"
+                      : "border-border bg-surface hover:border-primary/50"
+                  }`}
                 >
-                  View My Attendance Log →
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold">{batch.batchName}</h3>
+
+                    {isSelected && (
+                      <span className="text-xs font-semibold text-primary">
+                        Selected
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="mt-2 text-xs text-text-muted">
+                    {formatTime(batch.startTime)} – {formatTime(batch.endTime)}
+                  </p>
                 </button>
+              );
+            })}
+          </div>
+
+          <div className="rounded-xl border border-border bg-surface p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold">Attendance Log</h3>
+                <p className="mt-1 text-xs text-text-muted">
+                  {batches.find((batch) => batch.id === selectedBatchId)
+                    ?.batchName ?? ""}
+                </p>
               </div>
-            </article>
-          );
-        })
+
+              <div className="flex gap-3 text-xs">
+                <span className="font-medium text-green-700">
+                  Present: {presentDays}
+                </span>
+                <span className="font-medium text-red-600">
+                  Absent: {absentDays}
+                </span>
+              </div>
+            </div>
+
+            {error && <p className="mt-3 text-xs text-red-600">{error}</p>}
+
+            {isLoadingAttendance ? (
+              <div className="mt-4">
+                <TableSkeleton
+                  rows={2}
+                  columns={5}
+                  hasSearch={false}
+                  label="Loading attendance..."
+                />
+              </div>
+            ) : (
+              <LoadingReveal className="mt-4 overflow-x-auto">
+                <table className="w-full min-w-max border-collapse text-center">
+                  <thead>
+                    <tr>
+                      <th className="sticky left-0 z-10 border-b border-border bg-surface px-3 py-3 text-left text-xs font-semibold">
+                        Date
+                      </th>
+
+                      {attendance.map((item) => {
+                        const date = getDateLabel(item.attendanceDate);
+
+                        return (
+                          <th
+                            key={item.attendanceDate}
+                            className="min-w-[58px] border-b border-border px-2 py-3"
+                          >
+                            <div className="text-xs font-semibold">
+                              {date.day}
+                            </div>
+                            <div className="mt-1 text-[10px] font-normal text-text-muted">
+                              {date.weekday}
+                            </div>
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    <tr>
+                      <td className="sticky left-0 z-10 border-b border-border bg-surface px-3 py-4 text-left text-xs font-semibold">
+                        Status
+                      </td>
+
+                      {attendance.map((item) => (
+                        <td
+                          key={item.attendanceDate}
+                          className="border-b border-border px-2 py-4"
+                        >
+                          <span
+                            className={`inline-flex min-w-[34px] justify-center rounded-md px-2 py-1 text-[10px] font-bold ${
+                              item.status === "PRESENT"
+                                ? "bg-green-100 text-green-700"
+                                : item.status === "ABSENT"
+                                  ? "bg-red-100 text-red-700"
+                                  : "bg-gray-100 text-gray-600"
+                            }`}
+                          >
+                            {item.status === "PRESENT"
+                              ? "P"
+                              : item.status === "ABSENT"
+                                ? "A"
+                                : "H"}
+                          </span>
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </LoadingReveal>
+            )}
+
+            {!isLoadingAttendance && !error && attendance.length === 0 && (
+              <p className="py-6 text-center text-sm text-text-muted">
+                No attendance records found for this month.
+              </p>
+            )}
+
+            <div className="mt-4 flex flex-wrap gap-4 text-[11px] text-text-muted">
+              <span>
+                <strong className="text-green-700">P</strong> Present
+              </span>
+              <span>
+                <strong className="text-red-600">A</strong> Absent
+              </span>
+              <span>
+                <strong className="text-gray-600">H</strong> Holiday
+              </span>
+            </div>
+          </div>
+        </>
       )}
     </section>
   );

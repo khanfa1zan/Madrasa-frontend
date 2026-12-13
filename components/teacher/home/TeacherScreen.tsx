@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest, ApiError } from "@/lib/api/api-client";
+import { DashboardSkeleton, LoadingReveal } from "@/components/ui/Skeleton";
+import { useAppSelector } from "@/lib/store/hooks";
 
 interface Batch {
   id: number;
@@ -26,6 +28,7 @@ export default function TeacherScreen() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const user = useAppSelector((state) => state.auth.user);
 
   useEffect(() => {
     async function fetchBatches() {
@@ -45,37 +48,35 @@ export default function TeacherScreen() {
     fetchBatches();
   }, []);
 
+  if (isLoading) {
+    return <DashboardSkeleton variant="teacherHome" />;
+  }
+
   return (
-    <section className="space-y-3">
-      <div className="rounded-lg border border-border bg-surface-muted px-3 py-3">
-        <h2 className="text-lg font-bold text-primary">
-          Assalam o Alaikum, Teacher
-        </h2>
+    <LoadingReveal>
+      <section className="space-y-3">
+        <div className="rounded-lg border border-border bg-surface-muted px-3 py-3">
+          <h2 className="text-lg font-bold text-primary">
+            Assalam o Alaikum, {user?.fullName ?? "Teacher"} Hazrat
+          </h2>
+          <p className="mt-1 text-sm text-text-secondary">
+            {batches.length} Assigned Batches
+          </p>
+        </div>
 
-        <p className="mt-1 text-sm text-text-secondary">
-          {isLoading
-            ? "Loading batches..."
-            : `${batches.length} Assigned Batches`}
-        </p>
-      </div>
+        {error && (
+          <p className="rounded-lg bg-red-50 p-4 text-sm text-red-600">
+            {error}
+          </p>
+        )}
 
-      {isLoading && (
-        <p className="py-6 text-center text-sm text-text-secondary">
-          Loading your batches...
-        </p>
-      )}
+        {!error && batches.length === 0 && (
+          <p className="rounded-lg border border-border bg-surface p-4 text-center text-sm text-text-secondary">
+            No batches assigned to you.
+          </p>
+        )}
 
-      {!isLoading && error && (
-        <p className="rounded-lg bg-red-50 p-4 text-sm text-red-600">{error}</p>
-      )}
-
-      {!isLoading && !error && batches.length === 0 && (
-        <p className="rounded-lg border border-border bg-surface p-4 text-center text-sm text-text-secondary">
-          No batches assigned to you.
-        </p>
-      )}
-
-      {!isLoading && !error && batches.length > 0 && (
+        {!error && batches.length > 0 && (
         <div className="grid grid-cols-2 gap-3">
           {batches.map((batch) => (
             <Link
@@ -99,5 +100,6 @@ export default function TeacherScreen() {
         </div>
       )}
     </section>
+    </LoadingReveal>
   );
 }

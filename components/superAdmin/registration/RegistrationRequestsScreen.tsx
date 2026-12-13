@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
+import LoadingButton from "@/components/ui/LoadingButton";
+import {
+  ListSkeleton,
+  LoadingReveal,
+  Skeleton,
+} from "@/components/ui/Skeleton";
 import { useAppSelector } from "@/lib/store/hooks";
+import { useToast } from "@/providers/ToastProvider";
 
 interface RegistrationRequest {
   id: number;
@@ -26,6 +33,7 @@ interface ApproveRegistrationResponse {
 type UserRole = "ADMIN" | "TEACHER";
 
 export default function RegistrationRequestsScreen() {
+  const { showToast } = useToast();
   const [requests, setRequests] = useState<RegistrationRequest[]>([]);
   const [selectedRoles, setSelectedRoles] = useState<Record<number, UserRole>>(
     {},
@@ -40,7 +48,10 @@ export default function RegistrationRequestsScreen() {
   const [assigning, setAssigning] = useState(false);
   const [batchLoading, setBatchLoading] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [processingId, setProcessingId] = useState<number | null>(null);
+  const [processingAction, setProcessingAction] = useState<{
+    id: number;
+    type: "approve" | "reject";
+  } | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const isInitialized = useAppSelector((state) => state.auth.isInitialized);
@@ -56,7 +67,7 @@ export default function RegistrationRequestsScreen() {
   }
 
   async function handleAssignBatches() {
-    if (!assignmentTeacher || selectedBatchIds.length === 0) return;
+    if (!assignmentTeacher || selectedBatchIds.length === 0 || assigning) return;
 
     try {
       setAssigning(true);
@@ -71,15 +82,26 @@ export default function RegistrationRequestsScreen() {
         ),
       );
 
+      const teacherName = assignmentTeacher.fullName;
       setAssignmentTeacher(null);
       setSelectedBatchIds([]);
       setSuccess("Teacher assigned to selected batches successfully.");
+      showToast({
+        variant: "success",
+        title: "Batches assigned",
+        description: `${teacherName} assigned to ${selectedBatchIds.length} batch(es).`,
+      });
     } catch (err) {
-      setError(
+      const message =
         err instanceof Error
           ? err.message
-          : "Failed to assign teacher to batches.",
-      );
+          : "Failed to assign teacher to batches.";
+      setError(message);
+      showToast({
+        variant: "error",
+        title: "Batch assignment failed",
+        description: message,
+      });
     } finally {
       setAssigning(false);
     }
@@ -131,8 +153,10 @@ export default function RegistrationRequestsScreen() {
   }, [isInitialized, isAuthenticated, fetchRequests]);
 
   async function handleApprove(requestId: number) {
+    if (processingAction !== null) return;
+
     try {
-      setProcessingId(requestId);
+      setProcessingAction({ id: requestId, type: "approve" });
       setError("");
       setSuccess("");
 
@@ -151,6 +175,13 @@ export default function RegistrationRequestsScreen() {
       );
 
       setSuccess("Registration request approved successfully.");
+      showToast({
+        variant: "success",
+        title: "Request approved",
+        description: request
+          ? `${request.fullName} approved as ${selectedRole}.`
+          : undefined,
+      });
 
       if (selectedRole === "TEACHER" && request) {
         setAssignmentTeacher({
@@ -162,17 +193,24 @@ export default function RegistrationRequestsScreen() {
         await fetchAvailableBatches();
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to approve request.",
-      );
+      const message =
+        err instanceof Error ? err.message : "Failed to approve request.";
+      setError(message);
+      showToast({
+        variant: "error",
+        title: "Approval failed",
+        description: message,
+      });
     } finally {
-      setProcessingId(null);
+      setProcessingAction(null);
     }
   }
 
   async function handleReject(requestId: number) {
+    if (processingAction !== null) return;
+
     try {
-      setProcessingId(requestId);
+      setProcessingAction({ id: requestId, type: "reject" });
       setError("");
       setSuccess("");
 
@@ -185,12 +223,21 @@ export default function RegistrationRequestsScreen() {
         previous.filter((request) => request.id !== requestId),
       );
       setSuccess("Registration request rejected successfully.");
+      showToast({
+        variant: "info",
+        title: "Request rejected",
+      });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to reject request.",
-      );
+      const message =
+        err instanceof Error ? err.message : "Failed to reject request.";
+      setError(message);
+      showToast({
+        variant: "error",
+        title: "Rejection failed",
+        description: message,
+      });
     } finally {
-      setProcessingId(null);
+      setProcessingAction(null);
     }
   }
 
@@ -219,9 +266,13 @@ export default function RegistrationRequestsScreen() {
         className="rounded-xl border border-border bg-surface p-4 shadow-sm"
       >
         <p className="text-sm text-text-muted">Pending Requests</p>
-        <p className="mt-1 text-2xl font-bold text-primary">
-          {requests.length}
-        </p>
+        {loading ? (
+          <Skeleton className="mt-1.5 h-8 w-12" />
+        ) : (
+          <p className="mt-1 text-2xl font-bold text-primary">
+            {requests.length}
+          </p>
+        )}
       </motion.div>
 
       {/* Feedback */}
@@ -253,20 +304,24 @@ export default function RegistrationRequestsScreen() {
 
       {/* Requests */}
       {loading ? (
-        <div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-text-muted">
-          Loading registration requests...
-        </div>
+        <ListSkeleton
+          count={3}
+          variant="card"
+          label="Loading registration requests..."
+        />
       ) : requests.length === 0 ? (
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-xl border border-border bg-surface p-8 text-center shadow-sm"
-        >
-          <p className="font-semibold text-text-primary">No pending requests</p>
-          <p className="mt-1 text-sm text-text-muted">
-            New registration requests will appear here.
-          </p>
-        </motion.div>
+        <LoadingReveal>
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-xl border border-border bg-surface p-8 text-center shadow-sm"
+          >
+            <p className="font-semibold text-text-primary">No pending requests</p>
+            <p className="mt-1 text-sm text-text-muted">
+              New registration requests will appear here.
+            </p>
+          </motion.div>
+        </LoadingReveal>
       ) : (
         <div className="space-y-3">
           <AnimatePresence mode="popLayout">
@@ -317,7 +372,7 @@ export default function RegistrationRequestsScreen() {
                         [request.id]: event.target.value as UserRole,
                       }))
                     }
-                    disabled={processingId === request.id}
+                    disabled={processingAction?.id === request.id}
                     className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary outline-none transition focus:border-primary sm:w-auto"
                   >
                     <option value="TEACHER">Teacher</option>
@@ -325,29 +380,33 @@ export default function RegistrationRequestsScreen() {
                   </select>
 
                   <div className="flex gap-2 sm:ml-auto">
-                    <motion.button
+                    <LoadingButton
                       type="button"
                       onClick={() => handleReject(request.id)}
-                      disabled={processingId !== null}
-                      whileHover={{ scale: 1.04 }}
-                      whileTap={{ scale: 0.96 }}
+                      isLoading={
+                        processingAction?.id === request.id &&
+                        processingAction.type === "reject"
+                      }
+                      loadingText="Rejecting..."
+                      disabled={processingAction !== null}
                       className="flex-1 rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50 sm:flex-none"
                     >
                       Reject
-                    </motion.button>
+                    </LoadingButton>
 
-                    <motion.button
+                    <LoadingButton
                       type="button"
                       onClick={() => handleApprove(request.id)}
-                      disabled={processingId !== null}
-                      whileHover={{ scale: 1.04 }}
-                      whileTap={{ scale: 0.96 }}
+                      isLoading={
+                        processingAction?.id === request.id &&
+                        processingAction.type === "approve"
+                      }
+                      loadingText="Approving..."
+                      disabled={processingAction !== null}
                       className="flex-1 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:opacity-50 sm:flex-none"
                     >
-                      {processingId === request.id
-                        ? "Processing..."
-                        : "Approve"}
-                    </motion.button>
+                      Approve
+                    </LoadingButton>
                   </div>
                 </div>
               </motion.div>
@@ -380,9 +439,11 @@ export default function RegistrationRequestsScreen() {
 
               <div className="mt-5 max-h-64 space-y-2 overflow-y-auto">
                 {batchLoading ? (
-                  <p className="py-5 text-center text-sm text-text-muted">
-                    Loading batches...
-                  </p>
+                  <ListSkeleton
+                    count={3}
+                    variant="checkbox"
+                    label="Loading batches..."
+                  />
                 ) : batches.length === 0 ? (
                   <p className="py-5 text-center text-sm text-text-muted">
                     No active batches available.
@@ -427,16 +488,16 @@ export default function RegistrationRequestsScreen() {
                   Skip for Now
                 </button>
 
-                <button
+                <LoadingButton
                   type="button"
                   onClick={handleAssignBatches}
-                  disabled={
-                    assigning || batchLoading || selectedBatchIds.length === 0
-                  }
+                  isLoading={assigning}
+                  loadingText="Assigning..."
+                  disabled={batchLoading || selectedBatchIds.length === 0}
                   className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
                 >
-                  {assigning ? "Assigning..." : "Assign Batches"}
-                </button>
+                  Assign Batches
+                </LoadingButton>
               </div>
             </motion.div>
           </motion.div>

@@ -15,6 +15,16 @@ interface LoginPayload {
   accessToken: string;
 }
 
+interface RegisterCredentials {
+  fullName: string;
+  email: string;
+  password: string;
+}
+
+interface RegisterResponse {
+  message: string;
+}
+
 export const loginUser = createAsyncThunk<
   LoginPayload,
   LoginCredentials,
@@ -26,7 +36,10 @@ export const loginUser = createAsyncThunk<
       body: JSON.stringify(credentials),
     });
 
-    const user = decodeToken(response.accessToken);
+    const user = {
+      ...decodeToken(response.accessToken),
+      fullName: response.name,
+    };
 
     setAccessToken(response.accessToken);
 
@@ -59,7 +72,10 @@ export const restoreSession = createAsyncThunk<
       return rejectWithValue("Session expired or unavailable");
     }
 
-    const user = decodeToken(response.accessToken);
+    const user = {
+      ...decodeToken(response.accessToken),
+      fullName: response.name,
+    };
 
     return {
       user,
@@ -84,3 +100,63 @@ export const logoutUser = createAsyncThunk(
     }
   },
 );
+
+export const loginWithGoogle = createAsyncThunk<
+  LoginPayload,
+  string,
+  { rejectValue: string }
+>("auth/loginWithGoogle", async (idToken, { rejectWithValue }) => {
+  try {
+    const response = await apiRequest<LoginResponse>("/api/auth/google", {
+      method: "POST",
+      body: JSON.stringify({ idToken }),
+    });
+
+    const user = {
+      ...decodeToken(response.accessToken),
+      fullName: response.name,
+    };
+
+    setAccessToken(response.accessToken);
+
+    return {
+      user,
+      accessToken: response.accessToken,
+    };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const data = error.data as { message?: string } | null;
+
+      return rejectWithValue(data?.message ?? "Google sign-in failed.");
+    }
+
+    return rejectWithValue("Unable to connect to the server.");
+  }
+});
+
+export const registerUser = createAsyncThunk<
+  RegisterResponse,
+  RegisterCredentials,
+  { rejectValue: string }
+>("auth/register", async (credentials, { rejectWithValue }) => {
+  try {
+    return await apiRequest<RegisterResponse>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({
+        fullName: credentials.fullName.trim(),
+        email: credentials.email.trim(),
+        password: credentials.password,
+      }),
+    });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const data = error.data as { message?: string } | null;
+
+      return rejectWithValue(
+        data?.message ?? "Registration failed. Please try again.",
+      );
+    }
+
+    return rejectWithValue("Unable to connect to the server.");
+  }
+});

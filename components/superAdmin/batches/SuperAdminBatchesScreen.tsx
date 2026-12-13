@@ -6,6 +6,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
+import LoadingButton from "@/components/ui/LoadingButton";
+import {
+  DashboardSkeleton,
+  LoadingReveal,
+  Skeleton,
+} from "@/components/ui/Skeleton";
+import { useToast } from "@/providers/ToastProvider";
 import CreateBatchModal from "./modals/CreateBatchModal";
 import EditBatchModal from "./modals/EditBatchModal";
 import SuperAdminBottomNav from "../layout/SuperAdminBottomNav";
@@ -51,10 +58,12 @@ function formatTime(time: string) {
 
 export default function SuperAdminBatchesScreen() {
   const pathname = usePathname();
+  const { showToast } = useToast();
 
   const [batches, setBatches] = useState<Batch[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [deactivatingId, setDeactivatingId] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   // Create modal
@@ -105,20 +114,38 @@ export default function SuperAdminBatchesScreen() {
   // DEACTIVATE BATCH
 
   async function deactivateBatch(batch: Batch) {
+    if (deactivatingId !== null) return;
+
     const confirmed = window.confirm(`Deactivate ${batch.batchName}?`);
 
     if (!confirmed) return;
 
     try {
+      setDeactivatingId(batch.id);
+      setError("");
+
       await apiRequest<void>(`/api/batches/${batch.id}`, {
         method: "DELETE",
       });
 
+      showToast({
+        variant: "success",
+        title: "Batch deactivated",
+        description: `${batch.batchName} is now inactive.`,
+      });
+
       await fetchBatches();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to deactivate batch.",
-      );
+      const message =
+        err instanceof Error ? err.message : "Failed to deactivate batch.";
+      setError(message);
+      showToast({
+        variant: "error",
+        title: "Unable to deactivate batch",
+        description: message,
+      });
+    } finally {
+      setDeactivatingId(null);
     }
   }
 
@@ -147,16 +174,24 @@ export default function SuperAdminBatchesScreen() {
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-xl border border-border bg-surface p-3 shadow-sm">
             <p className="text-xs text-text-muted">Total Batches</p>
-            <p className="mt-1 text-xl font-bold text-text-primary">
-              {batches.length}
-            </p>
+            {loading && batches.length === 0 ? (
+              <Skeleton className="mt-1.5 h-7 w-12" />
+            ) : (
+              <p className="mt-1 text-xl font-bold text-text-primary">
+                {batches.length}
+              </p>
+            )}
           </div>
 
           <div className="rounded-xl border border-border bg-surface p-3 shadow-sm">
             <p className="text-xs text-text-muted">Active Batches</p>
-            <p className="mt-1 text-xl font-bold text-primary">
-              {batches.filter((batch) => batch.isActive).length}
-            </p>
+            {loading && batches.length === 0 ? (
+              <Skeleton className="mt-1.5 h-7 w-12" />
+            ) : (
+              <p className="mt-1 text-xl font-bold text-primary">
+                {batches.filter((batch) => batch.isActive).length}
+              </p>
+            )}
           </div>
         </div>
 
@@ -175,106 +210,107 @@ export default function SuperAdminBatchesScreen() {
         )}
 
         {loading ? (
-          <div className="space-y-3">
-            {[1, 2, 3].map((item) => (
-              <div
-                key={item}
-                className="h-36 animate-pulse rounded-xl bg-surface-muted"
-              />
-            ))}
-          </div>
+          <DashboardSkeleton variant="batches" />
         ) : filteredBatches.length === 0 ? (
-          <div className="rounded-xl border border-border bg-surface p-8 text-center">
-            <p className="text-sm font-medium text-text-primary">
-              No batches found
-            </p>
-            <p className="mt-1 text-xs text-text-muted">
-              Try another search or create a new batch.
-            </p>
-          </div>
+          <LoadingReveal>
+            <div className="rounded-xl border border-border bg-surface p-8 text-center">
+              <p className="text-sm font-medium text-text-primary">
+                No batches found
+              </p>
+              <p className="mt-1 text-xs text-text-muted">
+                Try another search or create a new batch.
+              </p>
+            </div>
+          </LoadingReveal>
         ) : (
-          <section className="space-y-3">
-            {filteredBatches.map((batch, index) => (
-              <motion.article
-                key={batch.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.04 }}
-                className="rounded-xl border border-border bg-surface p-4 shadow-sm"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-base font-bold text-text-primary">
-                      {batch.batchName}
-                    </h2>
-                    <p className="mt-1 text-xs text-text-muted">
-                      {formatTime(batch.startTime)} –{" "}
-                      {formatTime(batch.endTime)}
-                    </p>
+          <LoadingReveal>
+            <section className="space-y-3">
+              {filteredBatches.map((batch, index) => (
+                <motion.article
+                  key={batch.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.04 }}
+                  className="rounded-xl border border-border bg-surface p-4 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h2 className="truncate text-base font-bold text-text-primary">
+                        {batch.batchName}
+                      </h2>
+                      <p className="mt-1 text-xs text-text-muted">
+                        {formatTime(batch.startTime)} –{" "}
+                        {formatTime(batch.endTime)}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                        batch.isActive
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-surface-muted text-text-muted"
+                      }`}
+                    >
+                      {batch.isActive ? "Active" : "Inactive"}
+                    </span>
                   </div>
 
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                      batch.isActive
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-surface-muted text-text-muted"
-                    }`}
-                  >
-                    {batch.isActive ? "Active" : "Inactive"}
-                  </span>
-                </div>
+                  <div className="mt-4 flex items-center gap-5 border-y border-border py-3">
+                    <div>
+                      <p className="text-[10px] text-text-muted">Students</p>
+                      <p className="mt-1 text-sm font-semibold text-text-primary">
+                        {batch.studentCount}
+                      </p>
+                    </div>
 
-                <div className="mt-4 flex items-center gap-5 border-y border-border py-3">
-                  <div>
-                    <p className="text-[10px] text-text-muted">Students</p>
-                    <p className="mt-1 text-sm font-semibold text-text-primary">
-                      {batch.studentCount}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] text-text-muted">
+                        Assigned Teachers
+                      </p>
+                      <p className="mt-1 truncate text-sm font-medium text-text-primary">
+                        {batch.teachers.length
+                          ? batch.teachers
+                              .map((teacher) => teacher.fullName)
+                              .join(", ")
+                          : "No teachers assigned"}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] text-text-muted">
-                      Assigned Teachers
-                    </p>
-                    <p className="mt-1 truncate text-sm font-medium text-text-primary">
-                      {batch.teachers.length
-                        ? batch.teachers
-                            .map((teacher) => teacher.fullName)
-                            .join(", ")
-                        : "No teachers assigned"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => void openEditModal(batch)}
-                    className="text-xs font-semibold text-primary"
-                  >
-                    Edit
-                  </button>
-
-                  <Link
-                    href={`/super-admin/batches/${batch.id}`}
-                    className="text-xs font-semibold text-primary"
-                  >
-                    Manage Batch →
-                  </Link>
-
-                  {batch.isActive && (
+                  <div className="mt-3 flex items-center justify-between gap-3">
                     <button
                       type="button"
-                      onClick={() => void deactivateBatch(batch)}
-                      className="text-xs font-medium text-red-600"
+                      onClick={() => void openEditModal(batch)}
+                      className="text-xs font-semibold text-primary"
                     >
-                      Deactivate
+                      Edit
                     </button>
-                  )}
-                </div>
-              </motion.article>
-            ))}
-          </section>
+
+                    <Link
+                      href={`/super-admin/batches/${batch.id}`}
+                      className="text-xs font-semibold text-primary"
+                    >
+                      Manage Batch →
+                    </Link>
+
+                    {batch.isActive && (
+                      <LoadingButton
+                        type="button"
+                        isLoading={deactivatingId === batch.id}
+                        loadingText="Deactivating..."
+                        spinnerSize="xs"
+                        disabled={deactivatingId !== null}
+                        onClick={() => void deactivateBatch(batch)}
+                        className="text-xs font-medium text-red-600 disabled:opacity-50"
+                      >
+                        Deactivate
+                      </LoadingButton>
+                    )}
+                  </div>
+                </motion.article>
+              ))}
+            </section>
+          </LoadingReveal>
         )}
       </main>
 
@@ -295,7 +331,7 @@ export default function SuperAdminBatchesScreen() {
         />
       )}
 
-      <SuperAdminBottomNav />
+      {/* <SuperAdminBottomNav /> */}
     </div>
   );
 }

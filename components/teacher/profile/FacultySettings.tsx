@@ -1,14 +1,20 @@
 
+"use client";
+
+import LoadingButton from "@/components/ui/LoadingButton";
+
 interface FacultySettingsProps {
   onEditProfile: () => void;
   onChangePassword: () => void;
   onSignOut: () => void;
+  isSigningOut?: boolean;
 }
 
 export default function FacultySettings({
   onEditProfile,
   onChangePassword,
   onSignOut,
+  isSigningOut = false,
 }: FacultySettingsProps) {
   return (
     <section className="space-y-4">
@@ -44,13 +50,15 @@ export default function FacultySettings({
         </button>
       </div>
 
-      <button
+      <LoadingButton
         type="button"
+        isLoading={isSigningOut}
+        loadingText="Signing out..."
         onClick={onSignOut}
-        className="w-full rounded-xl border border-red-200 bg-surface py-3 text-sm font-semibold text-red-600 hover:bg-red-50"
+        className="w-full rounded-xl border border-red-200 bg-surface py-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
       >
         Sign Out from Faculty Account
-      </button>
+      </LoadingButton>
     </section>
   );
 }

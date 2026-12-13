@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiRequest } from "@/lib/api/api-client";
+import LoadingButton from "@/components/ui/LoadingButton";
+import { ListSkeleton } from "@/components/ui/Skeleton";
+import { useToast } from "@/providers/ToastProvider";
 
 interface BatchTeacher {
   id: number;
@@ -34,6 +37,7 @@ export default function CreateBatchModal({
   onClose,
   onCreated,
 }: CreateBatchModalProps) {
+  const { showToast } = useToast();
   const [form, setForm] = useState(initialForm);
   const [teachers, setTeachers] = useState<BatchTeacher[]>([]);
   const [selectedTeacherIds, setSelectedTeacherIds] = useState<number[]>([]);
@@ -68,6 +72,7 @@ export default function CreateBatchModal({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     setError("");
 
     if (selectedTeacherIds.length === 0) {
@@ -93,10 +98,23 @@ export default function CreateBatchModal({
         }),
       });
 
+      showToast({
+        variant: "success",
+        title: "Batch created",
+        description: `${form.batchName.trim()} has been added.`,
+      });
+
       await onCreated();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create batch.");
+      const message =
+        err instanceof Error ? err.message : "Failed to create batch.";
+      setError(message);
+      showToast({
+        variant: "error",
+        title: "Unable to create batch",
+        description: message,
+      });
     } finally {
       setSaving(false);
     }
@@ -110,8 +128,9 @@ export default function CreateBatchModal({
 
           <button
             type="button"
+            disabled={saving}
             onClick={onClose}
-            className="text-xl text-text-muted"
+            className="text-xl text-text-muted disabled:opacity-50"
             aria-label="Close modal"
           >
             ×
@@ -172,7 +191,11 @@ export default function CreateBatchModal({
             </label>
 
             {teacherLoading ? (
-              <p className="text-sm text-text-muted">Loading teachers...</p>
+              <ListSkeleton
+                count={3}
+                variant="checkbox"
+                label="Loading teachers..."
+              />
             ) : teachers.length === 0 ? (
               <p className="rounded-lg bg-background p-3 text-sm text-text-muted">
                 No active teachers available.
@@ -206,19 +229,22 @@ export default function CreateBatchModal({
           <div className="flex gap-3 pt-2">
             <button
               type="button"
+              disabled={saving}
               onClick={onClose}
-              className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-text-primary"
+              className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-text-primary disabled:opacity-50"
             >
               Cancel
             </button>
 
-            <button
+            <LoadingButton
               type="submit"
-              disabled={saving || teacherLoading || teachers.length === 0}
+              isLoading={saving}
+              loadingText="Creating..."
+              disabled={teacherLoading || teachers.length === 0}
               className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {saving ? "Creating..." : "Create Batch"}
-            </button>
+              Create Batch
+            </LoadingButton>
           </div>
         </form>
       </div>

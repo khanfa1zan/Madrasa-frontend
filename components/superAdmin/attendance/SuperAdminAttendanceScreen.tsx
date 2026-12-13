@@ -8,8 +8,9 @@ import MarkAttendance from "@/components/teacher/attendance/MarkAttendance";
 import ViewAttendance from "@/components/teacher/attendance/ViewAttendance";
 import QRAttendance from "@/components/teacher/attendance/QRAttendance";
 import SuperAdminBottomNav from "../layout/SuperAdminBottomNav";
+import TeacherAttendanceReport from "@/components/superAdmin/attendance/TeacherAttendanceReport";
 
-type AttendanceTab = "MARK" | "VIEW" | "QR";
+type AttendanceTab = "MARK" | "VIEW" | "QR" | "TEACHER";
 
 const navigation = [
   { label: "Overview", href: "/super-admin", icon: "▦" },
@@ -32,6 +33,7 @@ export default function SuperAdminAttendanceScreen() {
     { id: "MARK", label: "Mark" },
     { id: "VIEW", label: "View" },
     { id: "QR", label: "QR Scanner" },
+    { id: "TEACHER", label: "Teacher Attendance" },
   ];
 
   return (
@@ -76,9 +78,10 @@ export default function SuperAdminAttendanceScreen() {
         )}
       </main>
 
-      <SuperAdminBottomNav
+      {/* <SuperAdminBottomNav
         batchId={batchId && !Number.isNaN(batchId) ? batchId : undefined}
-      />
+      /> */}
+      {activeTab === "TEACHER" && <TeacherAttendanceReport batchId={batchId} />}
     </div>
   );
 }
