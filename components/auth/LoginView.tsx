@@ -131,6 +131,14 @@ export default function LoginView({
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
+              <div className="mt-2 flex justify-end">
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  Forgot Password?
+                </Link>
+              </div>
             </div>
 
             {error && (

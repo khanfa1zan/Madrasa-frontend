@@ -1,4 +1,3 @@
-
 "use client";
 
 import LoadingButton from "@/components/ui/LoadingButton";
@@ -21,8 +20,8 @@ export default function FacultySettings({
       <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-base font-bold">Taleemi Nizam & Records</h2>
         <p className="mt-2 text-sm leading-6 text-text-secondary">
-          Your teaching assignments and attendance records are maintained
-          by the Madrasa administration.
+          Your teaching assignments and attendance records are maintained by the
+          Madrasa administration.
         </p>
       </div>
 

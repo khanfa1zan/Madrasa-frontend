@@ -25,6 +25,16 @@ interface RegisterResponse {
   message: string;
 }
 
+interface ForgotPasswordCredentials {
+  email: string;
+}
+
+interface ResetPasswordCredentials {
+  email: string;
+  otp: string;
+  newPassword: string;
+}
+
 export const loginUser = createAsyncThunk<
   LoginPayload,
   LoginCredentials,
@@ -154,6 +164,60 @@ export const registerUser = createAsyncThunk<
 
       return rejectWithValue(
         data?.message ?? "Registration failed. Please try again.",
+      );
+    }
+
+    return rejectWithValue("Unable to connect to the server.");
+  }
+});
+
+export const forgotPassword = createAsyncThunk<
+  string,
+  ForgotPasswordCredentials,
+  { rejectValue: string }
+>("auth/forgotPassword", async (credentials, { rejectWithValue }) => {
+  try {
+    return await apiRequest<string>("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({
+        email: credentials.email.trim(),
+      }),
+    });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const data = error.data;
+
+      return rejectWithValue(
+        typeof data === "string"
+          ? data
+          : ((data as { message?: string } | null)?.message ??
+              "Unable to process your request."),
+      );
+    }
+
+    return rejectWithValue("Unable to connect to the server.");
+  }
+});
+
+export const resetPassword = createAsyncThunk<
+  string,
+  ResetPasswordCredentials,
+  { rejectValue: string }
+>("auth/resetPassword", async (credentials, { rejectWithValue }) => {
+  try {
+    return await apiRequest<string>("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(credentials),
+    });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const data = error.data;
+
+      return rejectWithValue(
+        typeof data === "string"
+          ? data
+          : ((data as { message?: string } | null)?.message ??
+              "Password reset failed."),
       );
     }
 

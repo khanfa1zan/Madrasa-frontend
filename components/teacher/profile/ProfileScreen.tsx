@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import EditProfileModal from "./EditProfileModal";
 
 import ProfileIdentityCard from "./ProfileIdentityCard";
 import BatchAttendanceSection, {
@@ -21,6 +22,13 @@ function getCurrentMonth() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
+interface UserProfile {
+  id: number;
+  fullName: string;
+  email: string;
+  role: string;
+}
+
 export default function ProfileScreen() {
   const [month, setMonth] = useState(getCurrentMonth());
   const [batches, setBatches] = useState<Batch[]>([]);
@@ -30,6 +38,9 @@ export default function ProfileScreen() {
   const [isLoadingAttendance, setIsLoadingAttendance] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState("");
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
 
   const { navigateWithTransition } = usePageTransition();
   const dispatch = useAppDispatch();
@@ -85,6 +96,23 @@ export default function ProfileScreen() {
     loadAttendance();
   }, [selectedBatchId, month]);
 
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const response = await apiRequest<UserProfile>("/api/users/me");
+        setProfile(response);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Unable to load profile.",
+        );
+      } finally {
+        setIsLoadingProfile(false);
+      }
+    };
+
+    loadProfile();
+  }, []);
+
   const handleSignOut = async () => {
     if (isSigningOut) return;
     setIsSigningOut(true);
@@ -97,7 +125,7 @@ export default function ProfileScreen() {
   };
 
   const handleEditProfile = () => {
-    window.alert("Edit Profile will be implemented later.");
+    setIsEditProfileOpen(true);
   };
 
   const handleChangePassword = () => {
@@ -107,7 +135,7 @@ export default function ProfileScreen() {
   return (
     <div className="space-y-6 pb-6">
       <ProfileIdentityCard
-        teacherName="Hazrat Teacher"
+        teacherName={profile?.fullName ?? "Loading..."}
         designation="Faculty Member"
         teacherId="MT-001"
         batchCount={batches.length}
@@ -128,9 +156,9 @@ export default function ProfileScreen() {
       />
 
       <PersonalInformationCard
-        fullName="Hazrat Teacher"
-        phone="+91 98765 43210"
-        email="teacher@example.com"
+        fullName={profile?.fullName ?? "Loading..."}
+        phone="—"
+        email={profile?.email ?? "Loading..."}
         address="Madrasa-e-Taiba"
       />
 
@@ -140,6 +168,14 @@ export default function ProfileScreen() {
         onSignOut={handleSignOut}
         isSigningOut={isSigningOut}
       />
+
+      {isEditProfileOpen && profile && (
+        <EditProfileModal
+          profile={profile}
+          onClose={() => setIsEditProfileOpen(false)}
+          onUpdated={setProfile}
+        />
+      )}
     </div>
   );
 }
