@@ -4,6 +4,7 @@ interface JwtPayload {
   sub: string;
   userId: number;
   role: AuthenticatedUser["role"];
+  fullName?: string;
 }
 
 export function decodeToken(token: string): AuthenticatedUser {
@@ -29,5 +30,6 @@ export function decodeToken(token: string): AuthenticatedUser {
     id: decoded.userId,
     email: decoded.sub,
     role: decoded.role,
+    fullName: decoded.fullName ?? "",
   };
 }
