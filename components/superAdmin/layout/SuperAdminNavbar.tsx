@@ -22,6 +22,13 @@ interface UserProfile {
   role: string;
 }
 
+interface RegistrationRequest {
+  id: number;
+  fullName: string;
+  email: string;
+  createdAt: string;
+}
+
 export default function SuperAdminNavbar() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -30,6 +37,32 @@ export default function SuperAdminNavbar() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isLoadingProfile, setIsLoadingProfile] = useState(false);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+
+  // Fetch pending registration requests count
+  useEffect(() => {
+    async function fetchPendingRequests() {
+      try {
+        const data = await apiRequest<RegistrationRequest[]>(
+          "/api/super-admin/registration-requests",
+        );
+        setPendingRequestsCount(data.length);
+      } catch (err) {
+        console.error("Failed to fetch registration requests:", err);
+      }
+    }
+
+    fetchPendingRequests();
+
+    // Poll for updates every 30 seconds
+    const interval = setInterval(fetchPendingRequests, 30000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleNotificationClick = () => {
+    router.push("/super-admin/registration-requests");
+  };
 
   const handleEditProfile = async () => {
     setIsProfileOpen(false);
@@ -97,10 +130,16 @@ export default function SuperAdminNavbar() {
           <div className="flex items-center gap-2 sm:gap-4">
             <button
               type="button"
-              aria-label="Notifications"
+              onClick={handleNotificationClick}
+              aria-label="Registration requests"
               className="relative flex h-10 w-10 items-center justify-center rounded-full text-text-muted transition hover:bg-background hover:text-primary"
             >
               <Bell size={21} strokeWidth={1.8} />
+              {pendingRequestsCount > 0 && (
+                <span className="absolute right-0 top-0 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                  {pendingRequestsCount > 99 ? "99+" : pendingRequestsCount}
+                </span>
+              )}
             </button>
 
             <div className="relative" ref={profileRef}>

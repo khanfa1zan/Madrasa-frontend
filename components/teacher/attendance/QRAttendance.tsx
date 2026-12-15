@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Html5QrcodeScanner, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import {
+  Html5Qrcode,
+  Html5QrcodeCameraScanConfig,
+  Html5QrcodeSupportedFormats,
+} from "html5-qrcode";
+import { SwitchCamera } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
 
 interface QRAttendanceProps {
@@ -24,6 +30,12 @@ interface AttendanceResponse {
 interface QRErrorInfo {
   title: string;
   description: string;
+}
+
+interface NotificationData {
+  type: "success" | "error";
+  studentName?: string;
+  error?: QRErrorInfo;
 }
 
 function getQRError(error: unknown): QRErrorInfo {
@@ -87,75 +99,135 @@ function getQRError(error: unknown): QRErrorInfo {
   };
 }
 
-let scannerCleanupPromise: Promise<void> = Promise.resolve();
-
 export default function QRAttendance({ batchId }: QRAttendanceProps) {
+  const scannerRef = useRef<Html5Qrcode | null>(null);
   const processingRef = useRef(false);
-  const scannerRef = useRef<Html5QrcodeScanner | null>(null);
+  const lastScannedRef = useRef<string>("");
+  const notificationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const [attendance, setAttendance] = useState<AttendanceResponse | null>(null);
+  const [cameras, setCameras] = useState<string[]>([]);
+  const [currentCameraIndex, setCurrentCameraIndex] = useState(0);
+  const [isScanning, setIsScanning] = useState(false);
+  const [notification, setNotification] = useState<NotificationData | null>(
+    null,
+  );
+  const [scanStatus, setScanStatus] = useState("Initializing camera...");
 
-  const [errorInfo, setErrorInfo] = useState<QRErrorInfo | null>(null);
-  const [processing, setProcessing] = useState(false);
-  const [scanStatus, setScanStatus] = useState("Looking for QR code...");
-
+  // Initialize camera list
   useEffect(() => {
-    let scanner: Html5QrcodeScanner | null = null;
+    Html5Qrcode.getCameras()
+      .then((devices) => {
+        if (devices && devices.length > 0) {
+          const cameraIds = devices.map((device) => device.id);
+          setCameras(cameraIds);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to get cameras:", err);
+        setScanStatus("Camera access denied");
+      });
+  }, []);
+
+  // Initialize and manage scanner
+  useEffect(() => {
+    if (cameras.length === 0) return;
+
+    let scanner: Html5Qrcode | null = null;
     let cancelled = false;
 
     async function initializeScanner() {
-      // Wait until the previous scanner is completely removed.
-      await scannerCleanupPromise;
-
-      if (cancelled) return;
-
-      scanner = new Html5QrcodeScanner(
-        "qr-reader",
-        {
-          fps: 20,
-          qrbox: { width: 300, height: 300 },
-          aspectRatio: 1,
-          disableFlip: false,
-          rememberLastUsedCamera: true,
+      try {
+        scanner = new Html5Qrcode("qr-reader", {
           formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-          showTorchButtonIfSupported: true,
-        },
-        false,
-      );
+          verbose: false,
+        });
 
-      scannerRef.current = scanner;
+        scannerRef.current = scanner;
 
-      scanner.render(
-        async (decodedText) => {
-          if (processingRef.current) return;
+        const config: Html5QrcodeCameraScanConfig = {
+          fps: 20,
+          qrbox: { width: 280, height: 280 },
+          aspectRatio: 1.0,
+          disableFlip: false,
+        };
 
-          processingRef.current = true;
-          setProcessing(true);
-          setErrorInfo(null);
-          setAttendance(null);
-          setScanStatus("QR detected! Processing attendance...");
+        await scanner.start(
+          cameras[currentCameraIndex],
+          config,
+          async (decodedText) => {
+            // Duplicate scan prevention
+            if (
+              processingRef.current ||
+              lastScannedRef.current === decodedText
+            ) {
+              return;
+            }
 
-          try {
-            const response = await apiRequest<AttendanceResponse>(
-              "/api/attendance/qr",
-              {
-                method: "POST",
-                body: JSON.stringify({ batchId, qrToken: decodedText }),
-              },
-            );
+            processingRef.current = true;
+            lastScannedRef.current = decodedText;
+            setScanStatus("Processing attendance...");
 
-            setAttendance(response);
-            setScanStatus("Attendance successfully recorded.");
-          } catch (error) {
-            console.log("QR ATTENDANCE ERROR:", error);
-            setErrorInfo(getQRError(error));
-            setScanStatus("Attendance could not be recorded.");
-          } finally {
-            setProcessing(false);
-          }
-        },
-        () => {},
-      );
+            // Clear any existing notification
+            if (notificationTimeoutRef.current) {
+              clearTimeout(notificationTimeoutRef.current);
+            }
+            setNotification(null);
+
+            try {
+              const response = await apiRequest<AttendanceResponse>(
+                "/api/attendance/qr",
+                {
+                  method: "POST",
+                  body: JSON.stringify({ batchId, qrToken: decodedText }),
+                },
+              );
+
+              setNotification({
+                type: "success",
+                studentName: response.studentName,
+              });
+              setScanStatus("Ready to scan next student");
+
+              // Auto-dismiss success notification after 3 seconds
+              notificationTimeoutRef.current = setTimeout(() => {
+                setNotification(null);
+              }, 3000);
+            } catch (error) {
+              console.error("QR ATTENDANCE ERROR:", error);
+              const errorInfo = getQRError(error);
+              setNotification({
+                type: "error",
+                error: errorInfo,
+              });
+              setScanStatus("Ready to scan");
+
+              // Auto-dismiss error notification after 4 seconds
+              notificationTimeoutRef.current = setTimeout(() => {
+                setNotification(null);
+              }, 4000);
+            } finally {
+              // Reset processing state after a short cooldown (500ms)
+              setTimeout(() => {
+                processingRef.current = false;
+                lastScannedRef.current = "";
+              }, 500);
+            }
+          },
+          () => {
+            // Error callback - silent
+          },
+        );
+
+        if (!cancelled) {
+          setIsScanning(true);
+          setScanStatus("Ready to scan");
+        }
+      } catch (err) {
+        console.error("Scanner initialization error:", err);
+        if (!cancelled) {
+          setScanStatus("Failed to start camera");
+        }
+      }
     }
 
     initializeScanner();
@@ -163,121 +235,177 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
     return () => {
       cancelled = true;
 
-      if (scanner) {
-        if (scannerRef.current === scanner) {
-          scannerRef.current = null;
-        }
+      if (scanner && scanner.isScanning) {
+        scanner
+          .stop()
+          .then(() => {
+            scanner?.clear();
+          })
+          .catch(() => {
+            // Cleanup error - silent
+          });
+      }
 
-        scannerCleanupPromise = scanner.clear().catch(() => {});
+      if (notificationTimeoutRef.current) {
+        clearTimeout(notificationTimeoutRef.current);
       }
     };
-  }, [batchId]);
+  }, [batchId, cameras, currentCameraIndex]);
 
-  function scanNext() {
-    processingRef.current = false;
-    setAttendance(null);
-    setErrorInfo(null);
-    setScanStatus("Looking for QR code...");
+  async function switchCamera() {
+    if (cameras.length <= 1) return;
+
+    const scanner = scannerRef.current;
+    if (!scanner) return;
+
+    try {
+      setIsScanning(false);
+      setScanStatus("Switching camera...");
+
+      if (scanner.isScanning) {
+        await scanner.stop();
+      }
+
+      setCurrentCameraIndex((prev) => (prev + 1) % cameras.length);
+    } catch (err) {
+      console.error("Camera switch error:", err);
+      setScanStatus("Failed to switch camera");
+    }
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-border bg-surface p-3 sm:p-5">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-base font-bold text-text">QR Attendance</h2>
-          <p className="mt-1 text-xs text-text-muted">Scan student QR code</p>
+          <h2 className="text-lg font-bold text-text">QR Scanner</h2>
+          <p className="mt-0.5 text-sm text-text-muted">
+            Batch {batchId} Attendance
+          </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-full bg-green-50 px-3 py-1.5">
+        <div className="flex items-center gap-2 rounded-full bg-primary-light px-3 py-1.5">
           <span
             className={`h-2 w-2 rounded-full ${
-              processing ? "animate-pulse bg-amber-500" : "bg-green-600"
+              processingRef.current
+                ? "animate-pulse bg-amber-500"
+                : isScanning
+                  ? "bg-green-600"
+                  : "bg-gray-400"
             }`}
           />
-          <span className="text-xs font-medium text-green-800">
-            {processing ? "Processing" : "Scanner"}
+          <span className="text-xs font-medium text-primary">
+            {processingRef.current
+              ? "Processing"
+              : isScanning
+                ? "Active"
+                : "Starting"}
           </span>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-white p-2">
+      {/* Notification - Above Scanner */}
+      <AnimatePresence mode="wait">
+        {notification && (
+          <motion.div
+            key={notification.type}
+            initial={{ opacity: 0, y: -20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.95 }}
+            transition={{ duration: 0.3 }}
+          >
+            {notification.type === "success" ? (
+              <div
+                role="status"
+                className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-3 shadow-sm"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-lg font-bold text-green-700">
+                  ✓
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-green-800">
+                    Attendance Marked
+                  </h3>
+                  <p className="text-xs text-green-700">
+                    {notification.studentName}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div
+                role="alert"
+                className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3 shadow-sm"
+              >
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-sm font-bold text-red-600">
+                  !
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-red-800">
+                    {notification.error?.title}
+                  </h3>
+                  <p className="mt-0.5 text-xs leading-relaxed text-red-700">
+                    {notification.error?.description}
+                  </p>
+                </div>
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Scanner Container */}
+      <div className="relative overflow-hidden rounded-2xl border-2 border-primary/20 bg-black shadow-lg">
         <div
           id="qr-reader"
-          className="mx-auto w-full max-w-md overflow-hidden rounded-lg"
+          className="relative mx-auto w-full overflow-hidden"
+          style={{ minHeight: "400px" }}
         />
+
+        {/* Camera Switch Button - Overlay on scanner */}
+        {cameras.length > 1 && isScanning && (
+          <motion.button
+            type="button"
+            onClick={switchCamera}
+            whileTap={{ scale: 0.9 }}
+            className="absolute bottom-4 right-4 z-10 flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-primary shadow-lg backdrop-blur-sm transition hover:bg-white"
+            aria-label="Switch camera"
+          >
+            <SwitchCamera size={22} strokeWidth={2} />
+          </motion.button>
+        )}
+
+        {/* Scanning frame corners */}
+        {isScanning && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="relative h-72 w-72">
+              {/* Top-left corner */}
+              <div className="absolute left-0 top-0 h-8 w-8 border-l-4 border-t-4 border-primary" />
+              {/* Top-right corner */}
+              <div className="absolute right-0 top-0 h-8 w-8 border-r-4 border-t-4 border-primary" />
+              {/* Bottom-left corner */}
+              <div className="absolute bottom-0 left-0 h-8 w-8 border-b-4 border-l-4 border-primary" />
+              {/* Bottom-right corner */}
+              <div className="absolute bottom-0 right-0 h-8 w-8 border-b-4 border-r-4 border-primary" />
+            </div>
+          </div>
+        )}
       </div>
 
-      {!attendance && !errorInfo && (
-        <div
-          aria-live="polite"
-          className="flex items-center justify-center gap-2 rounded-lg bg-surface-muted px-3 py-3"
-        >
-          {processing ? (
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          ) : (
-            <span className="h-2 w-2 rounded-full bg-green-600" />
-          )}
-          <p className="text-xs font-medium text-text-muted">{scanStatus}</p>
-        </div>
-      )}
-
-      {attendance && (
-        <div
-          role="status"
-          className="rounded-xl border border-green-200 bg-green-50 p-4"
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 text-xl font-bold text-green-700">
-              ✓
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-green-800">
-                Attendance Marked
-              </h3>
-              <p className="text-xs text-green-700">{attendance.studentName}</p>
-            </div>
-          </div>
-
-          <div className="mt-3 flex items-center justify-between border-t border-green-200 pt-3 text-xs">
-            <span className="text-green-800">
-              Student ID: {attendance.studentId}
-            </span>
-            <span className="font-semibold text-green-800">
-              {attendance.status}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {errorInfo && (
-        <div
-          role="alert"
-          className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3"
-        >
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100 font-bold text-red-600">
-            !
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-sm font-bold text-red-800">
-              {errorInfo.title}
-            </h3>
-            <p className="mt-1 text-xs leading-5 text-red-700">
-              {errorInfo.description}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {(attendance || errorInfo) && (
-        <button
-          type="button"
-          onClick={scanNext}
-          disabled={processing}
-          className="w-full rounded-xl bg-primary py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
-        >
-          Scan Next Student
-        </button>
-      )}
+      {/* Status Indicator */}
+      <div
+        aria-live="polite"
+        className="flex items-center justify-center gap-2 rounded-lg bg-surface-muted px-4 py-3"
+      >
+        {processingRef.current ? (
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        ) : (
+          <span
+            className={`h-2 w-2 rounded-full ${
+              isScanning ? "bg-green-600" : "bg-gray-400"
+            }`}
+          />
+        )}
+        <p className="text-xs font-medium text-text-muted">{scanStatus}</p>
+      </div>
     </div>
   );
 }
