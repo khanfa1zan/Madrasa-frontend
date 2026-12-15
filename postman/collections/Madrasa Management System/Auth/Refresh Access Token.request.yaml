@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{base_url}}/api/auth/refresh"
+method: POST
+headers:
+  X-XSRF-TOKEN: "{{csrf_token}}"
+body:
+  type: text
+  content: ""
+order: 3000

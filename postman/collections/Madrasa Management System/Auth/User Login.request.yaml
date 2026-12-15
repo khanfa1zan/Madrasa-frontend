@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base_url}}/api/auth/login"
+method: POST
+headers:
+  X-XSRF-TOKEN: "{{csrf_token}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "teacher3@gmail.com",
+      "password": "Teacher@123"
+    }
+order: 2000

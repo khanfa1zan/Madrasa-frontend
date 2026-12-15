@@ -1,20 +1,45 @@
-
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ApiError, apiRequest } from "@/lib/api/api-client";
+import {
+  ListSkeleton,
+  LoadingReveal,
+  TableSkeleton,
+} from "@/components/ui/Skeleton";
 
 type AttendanceStatus = "PRESENT" | "ABSENT";
 
+interface AttendanceResponse {
+  id: number;
+  studentId: number;
+  studentName: string;
+  gender: "BOY" | "GIRL";
+  batchId: number;
+  attendanceDate: string;
+  status: AttendanceStatus;
+  uniformIssues: string[];
+  markedVia: string;
+  markedAt: string;
+}
+
 interface AttendanceRecord {
   id: number;
+  studentId: number;
   studentName: string;
-  rollNumber: string;
   date: string;
   status: AttendanceStatus;
   uniformIssues: string[];
+  markedVia: string;
 }
 
-function formatDate(date: Date) {
+interface ViewAttendanceProps {
+  batchId: number;
+}
+
+type DateFilter = "TODAY" | "WEEK" | "MONTH" | "CUSTOM";
+
+function getLocalDate(date = new Date()): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
@@ -22,261 +47,470 @@ function formatDate(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-function getSampleDate(daysAgo: number) {
-  const date = new Date();
-  date.setDate(date.getDate() - daysAgo);
-  return formatDate(date);
+function isSunday(date: string): boolean {
+  return new Date(`${date}T00:00:00`).getDay() === 0;
 }
 
-export default function ViewAttendance() {
-  const today = formatDate(new Date());
+function getDateRange(filter: DateFilter, selectedMonth?: string) {
+  const today = new Date();
 
-  const [startDate, setStartDate] = useState(today);
-  const [endDate, setEndDate] = useState(today);
-  const [search, setSearch] = useState("");
+  if (filter === "TODAY") {
+    const date = getLocalDate(today);
+    return { from: date, to: date };
+  }
 
-  const [records] = useState<AttendanceRecord[]>([
-    {
-      id: 1,
-      studentName: "Ahmed Khan",
-      rollNumber: "ST001",
-      date: getSampleDate(0),
-      status: "PRESENT",
-      uniformIssues: ["Imama"],
-    },
-    {
-      id: 2,
-      studentName: "Mohammed Ali",
-      rollNumber: "ST002",
-      date: getSampleDate(0),
-      status: "ABSENT",
-      uniformIssues: [],
-    },
-    {
-      id: 3,
-      studentName: "Yusuf Shaikh",
-      rollNumber: "ST003",
-      date: getSampleDate(1),
-      status: "PRESENT",
-      uniformIssues: [],
-    },
-    {
-      id: 4,
-      studentName: "Ibrahim Patel",
-      rollNumber: "ST004",
-      date: getSampleDate(2),
-      status: "PRESENT",
-      uniformIssues: ["Kurta", "ID Card"],
-    },
-    {
-      id: 5,
-      studentName: "Usman Khan",
-      rollNumber: "ST005",
-      date: getSampleDate(3),
-      status: "ABSENT",
-      uniformIssues: [],
-    },
-    {
-      id: 6,
-      studentName: "Abdullah Ansari",
-      rollNumber: "ST006",
-      date: getSampleDate(5),
-      status: "PRESENT",
-      uniformIssues: [],
-    },
-    {
-      id: 7,
-      studentName: "Hamza Shaikh",
-      rollNumber: "ST007",
-      date: getSampleDate(10),
-      status: "PRESENT",
-      uniformIssues: ["Imama"],
-    },
-  ]);
-
-  const setToday = () => {
-    setStartDate(today);
-    setEndDate(today);
-  };
-
-  const setThisWeek = () => {
-    const date = new Date();
-    const day = date.getDay();
+  if (filter === "WEEK") {
+    const start = new Date(today);
+    const day = start.getDay();
     const difference = day === 0 ? 6 : day - 1;
 
-    const monday = new Date(date);
-    monday.setDate(date.getDate() - difference);
+    start.setDate(start.getDate() - difference);
 
-    setStartDate(formatDate(monday));
-    setEndDate(today);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+
+    return {
+      from: getLocalDate(start),
+      to: getLocalDate(end),
+    };
+  }
+
+  if (filter === "MONTH") {
+    const month = selectedMonth ?? getLocalDate(today).slice(0, 7);
+    const [year, monthNumber] = month.split("-").map(Number);
+
+    const start = new Date(year, monthNumber - 1, 1);
+    const end = new Date(year, monthNumber, 0);
+
+    return {
+      from: getLocalDate(start),
+      to: getLocalDate(end),
+    };
+  }
+
+  return {
+    from: getLocalDate(today),
+    to: getLocalDate(today),
   };
+}
 
-  const setThisMonth = () => {
-    const firstDay = new Date(
-      new Date().getFullYear(),
-      new Date().getMonth(),
-      1
-    );
+function getDatesBetween(from: string, to: string): string[] {
+  const dates: string[] = [];
+  const current = new Date(`${from}T00:00:00`);
+  const end = new Date(`${to}T00:00:00`);
 
-    setStartDate(formatDate(firstDay));
-    setEndDate(today);
-  };
+  while (current <= end) {
+    dates.push(getLocalDate(current));
+    current.setDate(current.getDate() + 1);
+  }
+
+  return dates;
+}
+
+function formatDate(date: string): string {
+  return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    const data = error.data as { message?: string } | null;
+    return data?.message || error.message;
+  }
+
+  return error instanceof Error
+    ? error.message
+    : "Failed to load attendance records.";
+}
+
+export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
+  const [records, setRecords] = useState<AttendanceRecord[]>([]);
+  const [filter, setFilter] = useState<DateFilter>("TODAY");
+  const [fromDate, setFromDate] = useState(getDateRange("MONTH").from);
+  const [toDate, setToDate] = useState(getLocalDate());
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | AttendanceStatus>(
+    "ALL",
+  );
+  const [selectedMonth, setSelectedMonth] = useState(
+    getLocalDate().slice(0, 7),
+  );
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadAttendance = useCallback(async () => {
+    if (!batchId || !fromDate || !toDate || fromDate > toDate) {
+      setRecords([]);
+      setLoading(false);
+      return;
+    }
+
+    const dates = getDatesBetween(fromDate, toDate);
+
+    if (dates.length > 31) {
+      setRecords([]);
+      setError("Please select a date range of 31 days or less.");
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const responses = await Promise.all(
+        dates.map((date) =>
+          apiRequest<AttendanceResponse[]>(
+            `/api/attendance?batchId=${batchId}&date=${date}`,
+          ),
+        ),
+      );
+
+      const attendanceRecords = responses.flat().map((item) => ({
+        id: item.id,
+        studentId: item.studentId,
+        studentName: item.studentName,
+        date: item.attendanceDate,
+        status: item.status,
+        uniformIssues: item.uniformIssues ?? [],
+        markedVia: item.markedVia,
+      }));
+
+      setRecords(attendanceRecords);
+    } catch (err) {
+      setError(getErrorMessage(err));
+      setRecords([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [batchId, fromDate, toDate]);
+
+  useEffect(() => {
+    let active = true;
+
+    const load = async () => {
+      if (!batchId || !fromDate || !toDate || fromDate > toDate) {
+        setRecords([]);
+        setLoading(false);
+        return;
+      }
+
+      const dates = getDatesBetween(fromDate, toDate);
+
+      if (dates.length > 31) {
+        setRecords([]);
+        setError("Please select a date range of 31 days or less.");
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      setError(null);
+
+      try {
+        const responses = await Promise.all(
+          dates.map((date) =>
+            apiRequest<AttendanceResponse[]>(
+              `/api/attendance?batchId=${batchId}&date=${date}`,
+            ),
+          ),
+        );
+
+        if (!active) return;
+
+        setRecords(
+          responses.flat().map((item) => ({
+            id: item.id,
+            studentId: item.studentId,
+            studentName: item.studentName,
+            date: item.attendanceDate,
+            status: item.status,
+            uniformIssues: item.uniformIssues ?? [],
+            markedVia: item.markedVia,
+          })),
+        );
+      } catch (err) {
+        if (!active) return;
+        setError(getErrorMessage(err));
+        setRecords([]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void load();
+
+    return () => {
+      active = false;
+    };
+  }, [batchId, fromDate, toDate]);
 
   const filteredRecords = useMemo(() => {
     return records.filter((record) => {
-      const matchesDate =
-        record.date >= startDate && record.date <= endDate;
+      const matchesSearch = record.studentName
+        .toLowerCase()
+        .includes(search.toLowerCase());
 
-      const matchesSearch =
-        record.studentName
-          .toLowerCase()
-          .includes(search.toLowerCase()) ||
-        record.rollNumber.toLowerCase().includes(search.toLowerCase());
+      const matchesStatus =
+        statusFilter === "ALL" || record.status === statusFilter;
 
-      return matchesDate && matchesSearch;
+      return matchesSearch && matchesStatus;
     });
-  }, [records, startDate, endDate, search]);
+  }, [records, search, statusFilter]);
 
-  const presentCount = filteredRecords.filter(
-    (record) => record.status === "PRESENT"
+  const dates = useMemo(
+    () => getDatesBetween(fromDate, toDate),
+    [fromDate, toDate],
+  );
+
+  const matrixRows = useMemo(() => {
+    const students = new Map<
+      number,
+      {
+        studentId: number;
+        studentName: string;
+        attendance: Map<string, AttendanceStatus>;
+      }
+    >();
+
+    records.forEach((record) => {
+      if (!students.has(record.studentId)) {
+        students.set(record.studentId, {
+          studentId: record.studentId,
+          studentName: record.studentName,
+          attendance: new Map(),
+        });
+      }
+
+      students
+        .get(record.studentId)!
+        .attendance.set(record.date, record.status);
+    });
+
+    return Array.from(students.values())
+      .filter((student) => {
+        const matchesSearch = student.studentName
+          .toLowerCase()
+          .includes(search.toLowerCase());
+
+        const matchesStatus =
+          statusFilter === "ALL" ||
+          Array.from(student.attendance.values()).includes(statusFilter);
+
+        return matchesSearch && matchesStatus;
+      })
+      .sort((a, b) => a.studentName.localeCompare(b.studentName));
+  }, [records, search, statusFilter]);
+
+  const totalPresent = records.filter(
+    (record) => record.status === "PRESENT",
   ).length;
 
-  const absentCount = filteredRecords.filter(
-    (record) => record.status === "ABSENT"
+  const totalAbsent = records.filter(
+    (record) => record.status === "ABSENT",
   ).length;
+
+  const handleFilterChange = (value: DateFilter) => {
+    setFilter(value);
+
+    if (value !== "CUSTOM") {
+      const range = getDateRange(value, selectedMonth);
+      setFromDate(range.from);
+      setToDate(range.to);
+    }
+  };
+
+  const handleMonthChange = (value: string) => {
+    setSelectedMonth(value);
+    setFilter("MONTH");
+
+    const range = getDateRange("MONTH", value);
+    setFromDate(range.from);
+    setToDate(range.to);
+  };
 
   return (
     <section className="space-y-5">
       <div>
-        <h2 className="text-xl font-semibold">Attendance History</h2>
-        <p className="mt-1 text-sm text-text-muted">
-          View and filter your batch attendance records.
-        </p>
+        <h2 className="text-lg font-semibold text-text">Attendance Records</h2>
+        <p className="mt-1 text-sm text-text-muted">Batch {batchId}</p>
       </div>
 
-      {/* Date Range Filters */}
-      <div className="rounded-xl border border-border bg-surface p-4">
-        <h3 className="mb-3 text-sm font-semibold">Date Range</h3>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={setToday}
-            className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-muted"
-          >
-            Today
-          </button>
-
-          <button
-            onClick={setThisWeek}
-            className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-muted"
-          >
-            This Week
-          </button>
-
-          <button
-            onClick={setThisMonth}
-            className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-muted"
-          >
-            This Month
-          </button>
-        </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-text-muted">
-              From
-            </label>
-            <input
-              type="date"
-              value={startDate}
-              max={endDate}
-              onChange={(event) => setStartDate(event.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-text-muted">
-              To
-            </label>
-            <input
-              type="date"
-              value={endDate}
-              min={startDate}
-              max={today}
-              onChange={(event) => setEndDate(event.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Summary */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-xl border border-border bg-surface p-4">
-          <p className="text-xs text-text-muted">Present</p>
-          <p className="mt-1 text-2xl font-semibold text-primary">
-            {presentCount}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-border bg-surface p-4">
-          <p className="text-xs text-text-muted">Absent</p>
-          <p className="mt-1 text-2xl font-semibold text-red-600">
-            {absentCount}
-          </p>
-        </div>
-      </div>
-
-      {/* Search */}
+      {/* Month Picker */}
       <div>
+        <label className="mb-2 block text-sm font-medium text-text">
+          Select Month
+        </label>
+
         <input
-          type="search"
-          placeholder="Search student name or roll number..."
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary"
+          type="month"
+          value={selectedMonth}
+          max={getLocalDate().slice(0, 7)}
+          onChange={(event) => handleMonthChange(event.target.value)}
+          className="w-full rounded-xl border border-border bg-surface px-3 py-3 text-sm sm:w-64"
         />
       </div>
 
-      {/* Attendance Records */}
-      <div className="overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="border-b border-border px-4 py-3">
-          <h3 className="text-sm font-semibold">Attendance Records</h3>
-          <p className="mt-1 text-xs text-text-muted">
-            {filteredRecords.length} records found
+      {/* Date Filters */}
+      <div className="grid grid-cols-4 gap-2">
+        {(
+          [
+            ["TODAY", "Today"],
+            ["WEEK", "Week"],
+            ["MONTH", "Month"],
+            ["CUSTOM", "Custom"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            onClick={() => handleFilterChange(value)}
+            className={`rounded-lg px-2 py-3 text-xs font-medium transition sm:text-sm ${
+              filter === value
+                ? "bg-primary text-white shadow-sm"
+                : "bg-surface-muted text-text-muted"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Custom date range */}
+      {filter === "CUSTOM" && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-sm text-text-muted">From</label>
+            <input
+              type="date"
+              value={fromDate}
+              max={toDate || getLocalDate()}
+              onChange={(event) => setFromDate(event.target.value)}
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm text-text-muted">To</label>
+            <input
+              type="date"
+              value={toDate}
+              min={fromDate}
+              max={getLocalDate()}
+              onChange={(event) => setToDate(event.target.value)}
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Summary */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-xl border border-border bg-surface p-3">
+          <p className="text-xs text-text-muted">Total</p>
+          <p className="mt-1 text-2xl font-semibold">{records.length}</p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface p-3">
+          <p className="text-xs text-text-muted">Present</p>
+          <p className="mt-1 text-2xl font-semibold text-green-600">
+            {totalPresent}
           </p>
         </div>
 
-        {filteredRecords.length === 0 ? (
-          <div className="px-4 py-10 text-center text-sm text-text-muted">
-            No attendance records found for this date range.
+        <div className="rounded-xl border border-border bg-surface p-3">
+          <p className="text-xs text-text-muted">Absent</p>
+          <p className="mt-1 text-2xl font-semibold text-red-600">
+            {totalAbsent}
+          </p>
+        </div>
+      </div>
+
+      {/* Search and status filter */}
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <input
+          type="text"
+          placeholder="Search student..."
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+        />
+
+        <select
+          value={statusFilter}
+          onChange={(event) =>
+            setStatusFilter(event.target.value as "ALL" | AttendanceStatus)
+          }
+          className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+        >
+          <option value="ALL">All Status</option>
+          <option value="PRESENT">Present</option>
+          <option value="ABSENT">Absent</option>
+        </select>
+      </div>
+
+      {/* Records */}
+      {/* Attendance Records */}
+
+      {loading ? (
+        filter === "TODAY" ? (
+          <ListSkeleton
+            count={4}
+            variant="compact"
+            label="Loading attendance records..."
+          />
+        ) : (
+          <TableSkeleton
+            rows={5}
+            columns={5}
+            hasSearch={false}
+            label="Loading attendance overview..."
+          />
+        )
+      ) : error ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error}
+          <button
+            onClick={() => void loadAttendance()}
+            className="ml-2 font-semibold underline"
+          >
+            Retry
+          </button>
+        </div>
+      ) : filter === "TODAY" ? (
+        filteredRecords.length === 0 ? (
+          <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
+            No attendance records found.
           </div>
         ) : (
-          <div className="divide-y divide-border">
+          <LoadingReveal className="space-y-3">
             {filteredRecords.map((record) => (
               <div
                 key={record.id}
-                className="flex items-start justify-between gap-3 px-4 py-4"
+                className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">
-                    {record.studentName}
-                  </p>
+                <div>
+                  <p className="font-medium text-text">{record.studentName}</p>
 
                   <p className="mt-1 text-xs text-text-muted">
-                    {record.rollNumber} · {record.date}
+                    {formatDate(record.date)}
                   </p>
 
                   {record.uniformIssues.length > 0 && (
-                    <p className="mt-2 text-xs text-amber-700">
-                      Uniform: {record.uniformIssues.join(", ")}
+                    <p className="mt-2 text-xs text-text-muted">
+                      Uniform issues: {record.uniformIssues.join(", ")}
                     </p>
                   )}
+
+                  <p className="mt-1 text-xs text-text-muted">
+                    Marked via: {record.markedVia}
+                  </p>
                 </div>
 
                 <span
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
+                  className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
                     record.status === "PRESENT"
                       ? "bg-green-100 text-green-700"
                       : "bg-red-100 text-red-700"
@@ -286,9 +520,104 @@ export default function ViewAttendance() {
                 </span>
               </div>
             ))}
+          </LoadingReveal>
+        )
+      ) : matrixRows.length === 0 ? (
+        <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
+          No attendance records found.
+        </div>
+      ) : (
+        <LoadingReveal>
+          <div className="overflow-hidden rounded-xl border border-border bg-surface">
+          <div className="border-b border-border px-4 py-3">
+            <h3 className="text-sm font-semibold">Attendance Overview</h3>
+            <p className="mt-1 text-xs text-text-muted">
+              {formatDate(fromDate)} – {formatDate(toDate)}
+            </p>
           </div>
-        )}
-      </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-max border-collapse text-sm">
+              <thead>
+                <tr className="bg-surface-muted">
+                  <th className="sticky left-0 z-10 min-w-[145px] border-b border-r border-border bg-surface-muted px-4 py-3 text-left font-semibold">
+                    Student Name
+                  </th>
+
+                  {dates.map((date) => {
+                    const currentDate = new Date(`${date}T00:00:00`);
+
+                    return (
+                      <th
+                        key={date}
+                        className="min-w-[55px] border-b border-border px-2 py-3 text-center"
+                      >
+                        <span className="block text-xs font-semibold text-text">
+                          {currentDate.getDate()}
+                        </span>
+
+                        <span className="mt-1 block text-[11px] font-medium text-text-muted">
+                          {currentDate.toLocaleDateString("en-IN", {
+                            weekday: "short",
+                          })}
+                        </span>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+
+              <tbody>
+                {matrixRows.map((student) => (
+                  <tr
+                    key={student.studentId}
+                    className="hover:bg-surface-muted/50"
+                  >
+                    <td className="sticky left-0 z-10 border-b border-r border-border bg-surface px-4 py-3 font-medium">
+                      {student.studentName}
+                    </td>
+
+                    {dates.map((date) => {
+                      const status = student.attendance.get(date);
+
+                      return (
+                        <td
+                          key={date}
+                          className="border-b border-border px-2 py-3 text-center"
+                        >
+                          {isSunday(date) ? (
+                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600">
+                              H
+                            </span>
+                          ) : status === "PRESENT" ? (
+                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-green-100 text-xs font-bold text-green-700">
+                              P
+                            </span>
+                          ) : status === "ABSENT" ? (
+                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-100 text-xs font-bold text-red-700">
+                              A
+                            </span>
+                          ) : (
+                            <span className="text-text-muted">—</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex flex-wrap gap-4 border-t border-border px-4 py-3 text-xs">
+            <span className="font-medium text-green-700">● P - Present</span>
+            <span className="font-medium text-red-700">● A - Absent</span>
+            <span className="font-medium text-gray-600">● H - Holiday</span>
+            <span className="text-text-muted">— No record</span>
+          </div>
+        </div>
+        </LoadingReveal>
+      )}
     </section>
   );
 }

@@ -1,49 +1,105 @@
+"use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { apiRequest, ApiError } from "@/lib/api/api-client";
+import { DashboardSkeleton, LoadingReveal } from "@/components/ui/Skeleton";
+import { useAppSelector } from "@/lib/store/hooks";
 
-const batches = [
-  { id: 1, name: "Batch 1", time: "9:00 – 10:30 AM", students: 28 },
-  { id: 2, name: "Batch 2", time: "10:30 – 12:00 PM", students: 32 },
-  { id: 3, name: "Batch 3", time: "12:00 – 1:30 PM", students: 26 },
-  { id: 4, name: "Batch 4", time: "2:30 – 4:00 PM", students: 30 },
-];
+interface Batch {
+  id: number;
+  batchName: string;
+  startTime: string;
+  endTime: string;
+  active: boolean;
+}
+
+function formatTime(time: string): string {
+  const [hours, minutes] = time.split(":").map(Number);
+
+  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
 
 export default function TeacherScreen() {
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const user = useAppSelector((state) => state.auth.user);
+
+  useEffect(() => {
+    async function fetchBatches() {
+      try {
+        const response = await apiRequest<Batch[]>("/api/batches/my");
+        setBatches(response);
+      } catch (error) {
+        if (error instanceof ApiError) {
+          setError(`Unable to load batches (${error.status}).`);
+        } else {
+          setError("Unable to connect to the server.");
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    fetchBatches();
+  }, []);
+
+  if (isLoading) {
+    return <DashboardSkeleton variant="teacherHome" />;
+  }
+
   return (
-    <section className="space-y-3">
-      <div className="rounded-lg border border-border bg-surface-muted px-3 py-3">
-        <h2 className="text-lg font-bold text-primary">
-          Assalam o Alaikum, Teacher
-        </h2>
+    <LoadingReveal>
+      <section className="space-y-3">
+        <div className="rounded-lg border border-border bg-surface-muted px-3 py-3">
+          <h2 className="text-lg font-bold text-primary">
+            Assalam o Alaikum, {user?.fullName ?? "Teacher"} Hazrat
+          </h2>
+          <p className="mt-1 text-sm text-text-secondary">
+            {batches.length} Assigned Batches
+          </p>
+        </div>
 
-        <p className="mt-1 text-sm text-text-secondary">
-          {batches.length} Assigned Batches
-        </p>
-      </div>
+        {error && (
+          <p className="rounded-lg bg-red-50 p-4 text-sm text-red-600">
+            {error}
+          </p>
+        )}
 
-      <div className="grid grid-cols-2 gap-3">
-        {batches.map((batch) => (
-          <Link
-            key={batch.id}
-            href={`/teacher/attendance?batchId=${batch.id}`}
-            className="flex flex-col justify-between rounded-lg border border-border bg-surface p-3 shadow-sm transition hover:shadow-md"
-          >
-            <div>
-              <h3 className="text-base font-bold">{batch.name}</h3>
-              <p className="mt-1 text-xs font-semibold">{batch.time}</p>
-            </div>
+        {!error && batches.length === 0 && (
+          <p className="rounded-lg border border-border bg-surface p-4 text-center text-sm text-text-secondary">
+            No batches assigned to you.
+          </p>
+        )}
 
-            <div className="mt-3 flex items-center justify-between border-t border-border pt-2">
-              <span className="text-xs text-text-secondary">
-                {batch.students} Students
-              </span>
-              <span className="text-xs font-bold text-primary">
-                Open →
-              </span>
-            </div>
-          </Link>
-        ))}
-      </div>
+        {!error && batches.length > 0 && (
+        <div className="grid grid-cols-2 gap-3">
+          {batches.map((batch) => (
+            <Link
+              key={batch.id}
+              href={`/teacher/attendance?batchId=${batch.id}`}
+              className="flex flex-col justify-between rounded-lg border border-border bg-surface p-3 shadow-sm transition hover:shadow-md"
+            >
+              <div>
+                <h3 className="text-base font-bold">{batch.batchName}</h3>
+
+                <p className="mt-1 text-xs font-semibold">
+                  {formatTime(batch.startTime)} – {formatTime(batch.endTime)}
+                </p>
+              </div>
+
+              <div className="mt-3 flex items-center justify-end border-t border-border pt-2">
+                <span className="text-xs font-bold text-primary">Open →</span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
     </section>
+    </LoadingReveal>
   );
 }

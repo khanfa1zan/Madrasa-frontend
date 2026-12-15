@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{base_url}}/api/auth/csrf"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      const json = pm.response.json();
+      pm.collectionVariables.set('csrf_token', json.token);
+      console.log('CSRF token saved:', json.token);
+    language: text/javascript
+order: 1000

@@ -1,0 +1,176 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  Bell,
+  UserRound,
+  ChevronDown,
+  Settings,
+  LockKeyhole,
+  LogOut,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useAppDispatch } from "@/lib/store/hooks";
+import { logoutUser } from "@/lib/store/features/auth/authThunks";
+import EditProfileModal from "@/components/teacher/profile/EditProfileModal";
+import { apiRequest } from "@/lib/api/api-client";
+
+interface UserProfile {
+  id: number;
+  fullName: string;
+  email: string;
+  role: string;
+}
+
+export default function SuperAdminNavbar() {
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const dispatch = useAppDispatch();
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
+
+  const handleEditProfile = async () => {
+    setIsProfileOpen(false);
+    setIsLoadingProfile(true);
+
+    try {
+      const response = await apiRequest<UserProfile>("/api/users/me");
+      setProfile(response);
+      setIsEditProfileOpen(true);
+    } catch (err) {
+      window.alert(
+        err instanceof Error ? err.message : "Unable to load profile.",
+      );
+    } finally {
+      setIsLoadingProfile(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setIsProfileOpen(false);
+
+    await dispatch(logoutUser());
+
+    router.replace("/login");
+  };
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        profileRef.current &&
+        !profileRef.current.contains(event.target as Node)
+      ) {
+        setIsProfileOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-xl">
+        <div className="flex h-16 items-center justify-between fix">
+          {/* Brand */}
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-lg font-bold text-white">
+              M
+            </div>
+
+            <div>
+              <h1 className="text-sm font-bold text-text-primary sm:text-base">
+                Madrasa-e-Taiba
+              </h1>
+              <p className="text-[10px] text-text-muted sm:text-xs">
+                Management System
+              </p>
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex items-center gap-2 sm:gap-4">
+            <button
+              type="button"
+              aria-label="Notifications"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full text-text-muted transition hover:bg-background hover:text-primary"
+            >
+              <Bell size={21} strokeWidth={1.8} />
+            </button>
+
+            <div className="relative" ref={profileRef}>
+              <button
+                type="button"
+                onClick={() => setIsProfileOpen((prev) => !prev)}
+                aria-expanded={isProfileOpen}
+                aria-label="Open profile menu"
+                className="flex items-center gap-2 rounded-full border border-border p-1.5 transition hover:bg-background"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white">
+                  <UserRound size={17} />
+                </span>
+
+                <ChevronDown
+                  size={15}
+                  className={`hidden text-text-muted transition-transform sm:block ${
+                    isProfileOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {isProfileOpen && (
+                <div className="absolute right-0 top-12 z-50 w-56 overflow-hidden rounded-xl border border-border bg-surface p-2 shadow-xl">
+                  <p className="px-3 py-2 text-xs font-semibold text-text-muted">
+                    MY ACCOUNT
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={handleEditProfile}
+                    disabled={isLoadingProfile}
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-text-primary transition hover:bg-background disabled:opacity-50"
+                  >
+                    <Settings size={17} />
+                    {isLoadingProfile ? "Loading..." : "Edit Profile"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-text-primary transition hover:bg-background"
+                  >
+                    <LockKeyhole size={17} />
+                    Reset Password
+                  </button>
+
+                  <div className="my-1 border-t border-border" />
+
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
+                  >
+                    <LogOut size={17} />
+                    Sign Out
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {isEditProfileOpen && profile && (
+        <EditProfileModal
+          profile={profile}
+          onClose={() => setIsEditProfileOpen(false)}
+          onUpdated={setProfile}
+        />
+      )}
+    </>
+  );
+}

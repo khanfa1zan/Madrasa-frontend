@@ -1,7 +1,8 @@
-
 "use client";
 
 import { useState } from "react";
+import LoadingButton from "@/components/ui/LoadingButton";
+import Spinner from "@/components/ui/Spinner";
 
 export interface AddStudentData {
   fullName: string;
@@ -16,7 +17,10 @@ export interface AddStudentData {
 interface AddStudentModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: AddStudentData) => void;
+  onSubmit: (
+    data: AddStudentData,
+    onProgress?: (statusText: string) => void,
+  ) => Promise<void>;
 }
 
 export default function AddStudentModal({
@@ -35,6 +39,8 @@ export default function AddStudentModal({
   const [photoPreview, setPhotoPreview] = useState("");
 
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [progressLabel, setProgressLabel] = useState("");
 
   if (!isOpen) return null;
 
@@ -68,8 +74,9 @@ export default function AddStudentModal({
     else setAadhaarBack(file);
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
     setError("");
 
     if (!photo || !aadhaarFront || !aadhaarBack) {
@@ -82,21 +89,34 @@ export default function AddStudentModal({
       return;
     }
 
-    onSubmit({
-      fullName: fullName.trim(),
-      address: address.trim(),
-      parentWhatsApp: `+91${phone}`,
-      gender,
-      photo,
-      aadhaarFront,
-      aadhaarBack,
-    });
+    try {
+      setIsSubmitting(true);
+      setProgressLabel("Creating student...");
+
+      await onSubmit(
+        {
+          fullName: fullName.trim(),
+          address: address.trim(),
+          parentWhatsApp: `+91${phone}`,
+          gender,
+          photo,
+          aadhaarFront,
+          aadhaarBack,
+        },
+        (statusText) => setProgressLabel(statusText),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to add student.");
+    } finally {
+      setIsSubmitting(false);
+      setProgressLabel("");
+    }
   }
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={() => !isSubmitting && onClose()}
     >
       <div
         className="my-auto flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-xl bg-surface shadow-xl"
@@ -113,8 +133,9 @@ export default function AddStudentModal({
 
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onClose}
-            className="rounded-full px-2 py-1 text-xl hover:bg-white/10"
+            className="rounded-full px-2 py-1 text-xl hover:bg-white/10 disabled:opacity-50"
             aria-label="Close dialog"
           >
             ×
@@ -122,10 +143,7 @@ export default function AddStudentModal({
         </div>
 
         {/* Form */}
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 overflow-y-auto p-5"
-        >
+        <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto p-5">
           {/* Student Photo */}
           <div>
             <label className="mb-2 block text-sm font-semibold">
@@ -158,9 +176,7 @@ export default function AddStudentModal({
                 type="file"
                 accept="image/*"
                 className="hidden"
-                onChange={(event) =>
-                  handlePhotoChange(event.target.files?.[0])
-                }
+                onChange={(event) => handlePhotoChange(event.target.files?.[0])}
               />
             </label>
           </div>
@@ -173,9 +189,7 @@ export default function AddStudentModal({
 
             <div className="grid grid-cols-2 gap-3">
               <label className="cursor-pointer rounded-xl bg-surface-muted p-4 text-center">
-                <p className="text-sm font-semibold text-primary">
-                  Front Side
-                </p>
+                <p className="text-sm font-semibold text-primary">Front Side</p>
                 <p className="mt-2 truncate text-xs text-text-muted">
                   {aadhaarFront?.name || "Choose file"}
                 </p>
@@ -184,18 +198,13 @@ export default function AddStudentModal({
                   accept="image/*,.pdf"
                   className="hidden"
                   onChange={(event) =>
-                    handleDocumentChange(
-                      event.target.files?.[0],
-                      "front",
-                    )
+                    handleDocumentChange(event.target.files?.[0], "front")
                   }
                 />
               </label>
 
               <label className="cursor-pointer rounded-xl bg-surface-muted p-4 text-center">
-                <p className="text-sm font-semibold text-primary">
-                  Back Side
-                </p>
+                <p className="text-sm font-semibold text-primary">Back Side</p>
                 <p className="mt-2 truncate text-xs text-text-muted">
                   {aadhaarBack?.name || "Choose file"}
                 </p>
@@ -204,10 +213,7 @@ export default function AddStudentModal({
                   accept="image/*,.pdf"
                   className="hidden"
                   onChange={(event) =>
-                    handleDocumentChange(
-                      event.target.files?.[0],
-                      "back",
-                    )
+                    handleDocumentChange(event.target.files?.[0], "back")
                   }
                 />
               </label>
@@ -234,9 +240,7 @@ export default function AddStudentModal({
 
           {/* Gender */}
           <div>
-            <label className="mb-2 block text-sm font-semibold">
-              Gender *
-            </label>
+            <label className="mb-2 block text-sm font-semibold">Gender *</label>
             <select
               value={gender}
               onChange={(event) =>
@@ -290,6 +294,17 @@ export default function AddStudentModal({
             </div>
           </div>
 
+          {isSubmitting && progressLabel && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-2.5 rounded-xl border border-primary/20 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-medium text-primary-dark"
+            >
+              <Spinner size="xs" />
+              <span>{progressLabel}</span>
+            </div>
+          )}
+
           {error && (
             <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
               {error}
@@ -300,18 +315,21 @@ export default function AddStudentModal({
           <div className="grid grid-cols-2 gap-3 pt-2">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={onClose}
-              className="rounded-xl bg-surface-muted py-3 text-sm font-semibold"
+              className="rounded-xl bg-surface-muted py-3 text-sm font-semibold disabled:opacity-50"
             >
               Cancel
             </button>
 
-            <button
+            <LoadingButton
               type="submit"
-              className="rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-dark"
+              isLoading={isSubmitting}
+              loadingText={progressLabel || "Uploading..."}
+              className="rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
               Save Student
-            </button>
+            </LoadingButton>
           </div>
 
           <p className="text-center text-xs text-text-muted">

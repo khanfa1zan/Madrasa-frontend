@@ -1,0 +1,7 @@
+$kind: collection
+description: Converted from the uploaded Postman .request YAML files. This collection currently includes the uploaded Auth and Attendance requests.
+variables:
+  base_url: http://localhost:8080
+  csrf_token: ""
+  json_web_token_0cox: ""
+  json_web_token_158j: ""
