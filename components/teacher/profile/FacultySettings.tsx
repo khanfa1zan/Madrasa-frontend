@@ -8,7 +8,7 @@ interface FacultySettingsProps {
   onSignOut: () => void;
   isSigningOut?: boolean;
 }
-
+  
 export default function FacultySettings({
   onEditProfile,
   onChangePassword,
