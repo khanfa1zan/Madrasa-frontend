@@ -1,11 +1,10 @@
-
-import { env } from "@/src/config/env";
+import { env } from "@/config/env";
 
 export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
-    public data: unknown
+    public data: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -14,7 +13,7 @@ export class ApiError extends Error {
 
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(options.headers);
 
@@ -44,7 +43,7 @@ export async function apiRequest<T>(
     throw new ApiError(
       `API request failed with status ${response.status}`,
       response.status,
-      data
+      data,
     );
   }
 
