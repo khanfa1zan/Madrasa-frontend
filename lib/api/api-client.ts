@@ -1,8 +1,5 @@
 import { env } from "@/config/env";
-<<<<<<< HEAD
-=======
 import { getAccessToken, setAccessToken } from "../auth/token-store";
->>>>>>> 38ee722ca88103b5b5766d6fa69cb5c6e5bb21e1
 
 export class ApiError extends Error {
   constructor(
@@ -44,7 +41,6 @@ async function fetchCsrfToken(): Promise<CsrfTokenResponse> {
 
 let refreshPromise: Promise<RefreshResponse | null> | null = null;
 
-// All refresh operations share this function.
 export function refreshSession(): Promise<RefreshResponse | null> {
   if (!refreshPromise) {
     refreshPromise = (async () => {
@@ -90,14 +86,9 @@ export function refreshSession(): Promise<RefreshResponse | null> {
 
 async function requestWithToken(
   path: string,
-<<<<<<< HEAD
   options: RequestInit = {},
-): Promise<T> {
-=======
-  options: RequestInit,
 ): Promise<Response> {
   const method = (options.method ?? "GET").toUpperCase();
->>>>>>> 38ee722ca88103b5b5766d6fa69cb5c6e5bb21e1
   const headers = new Headers(options.headers);
 
   headers.set("Accept", "application/json");
@@ -145,7 +136,6 @@ async function parseResponse<T>(response: Response): Promise<T> {
   }
 
   const responseText = await response.text();
-
   let data: unknown = null;
 
   if (responseText.trim()) {
@@ -157,13 +147,6 @@ async function parseResponse<T>(response: Response): Promise<T> {
   }
 
   if (!response.ok) {
-<<<<<<< HEAD
-    throw new ApiError(
-      `API request failed with status ${response.status}`,
-      response.status,
-      data,
-    );
-=======
     const message =
       typeof data === "string"
         ? data
@@ -175,7 +158,6 @@ async function parseResponse<T>(response: Response): Promise<T> {
           : `API request failed with status ${response.status}`;
 
     throw new ApiError(message, response.status, data);
->>>>>>> 38ee722ca88103b5b5766d6fa69cb5c6e5bb21e1
   }
 
   return data as T;
