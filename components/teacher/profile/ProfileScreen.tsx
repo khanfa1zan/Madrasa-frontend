@@ -132,15 +132,34 @@ export default function ProfileScreen() {
     window.alert("Change Password will be implemented later.");
   };
 
+  const today = new Date();
+  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+  const recordedAttendance = attendance.filter(
+    (item) => item.attendanceDate <= todayIso,
+  );
+  const presentDays = recordedAttendance.filter(
+    (item) => item.status === "PRESENT",
+  ).length;
+  const workingDays = recordedAttendance.filter(
+    (item) => item.status === "PRESENT" || item.status === "ABSENT",
+  ).length;
+  const attendancePercentage =
+    workingDays > 0 ? Math.round((presentDays / workingDays) * 100) : 0;
+
   return (
     <div className="space-y-6 pb-6">
       <ProfileIdentityCard
-        teacherName={profile?.fullName ?? "Loading..."}
+        teacherName={
+          isLoadingProfile ? "Loading..." : (profile?.fullName ?? "Teacher")
+        }
         designation="Faculty Member"
-        teacherId="MT-001"
+        teacherId={
+          profile ? `MT-${String(profile.id).padStart(3, "0")}` : "—"
+        }
         batchCount={batches.length}
-        daysConducted={0}
-        attendancePercentage={0}
+        daysConducted={presentDays}
+        attendancePercentage={attendancePercentage}
       />
 
       <BatchAttendanceSection

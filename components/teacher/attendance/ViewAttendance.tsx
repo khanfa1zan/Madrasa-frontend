@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { UserCheck, Users, UserX } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api/api-client";
 import {
   ListSkeleton,
@@ -31,6 +32,11 @@ interface AttendanceRecord {
   status: AttendanceStatus;
   uniformIssues: string[];
   markedVia: string;
+}
+
+interface StudentResponse {
+  id: number;
+  isActive: boolean;
 }
 
 interface ViewAttendanceProps {
@@ -128,9 +134,10 @@ function getErrorMessage(error: unknown): string {
 
 export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
+  const [totalBatchStudents, setTotalBatchStudents] = useState<number>(0);
   const [filter, setFilter] = useState<DateFilter>("TODAY");
-  const [fromDate, setFromDate] = useState(getDateRange("MONTH").from);
-  const [toDate, setToDate] = useState(getLocalDate());
+  const [fromDate, setFromDate] = useState(() => getDateRange("TODAY").from);
+  const [toDate, setToDate] = useState(() => getDateRange("TODAY").to);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | AttendanceStatus>(
     "ALL",
@@ -140,8 +147,11 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   const loadAttendance = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+
     if (!batchId || !fromDate || !toDate || fromDate > toDate) {
       setRecords([]);
       setLoading(false);
@@ -161,13 +171,23 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
     setError(null);
 
     try {
-      const responses = await Promise.all(
-        dates.map((date) =>
-          apiRequest<AttendanceResponse[]>(
-            `/api/attendance?batchId=${batchId}&date=${date}`,
+      const [responses, batchStudents] = await Promise.all([
+        Promise.all(
+          dates.map((date) =>
+            apiRequest<AttendanceResponse[]>(
+              `/api/attendance?batchId=${batchId}&date=${date}`,
+            ),
           ),
         ),
-      );
+        apiRequest<StudentResponse[]>(`/api/students/batch/${batchId}`),
+      ]);
+
+      if (requestId !== requestIdRef.current) return;
+
+      const activeStudentCount = batchStudents.filter(
+        (student) => student.isActive,
+      ).length;
+      setTotalBatchStudents(activeStudentCount);
 
       const attendanceRecords = responses.flat().map((item) => ({
         id: item.id,
@@ -181,72 +201,19 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
 
       setRecords(attendanceRecords);
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(getErrorMessage(err));
       setRecords([]);
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [batchId, fromDate, toDate]);
 
   useEffect(() => {
-    let active = true;
-
-    const load = async () => {
-      if (!batchId || !fromDate || !toDate || fromDate > toDate) {
-        setRecords([]);
-        setLoading(false);
-        return;
-      }
-
-      const dates = getDatesBetween(fromDate, toDate);
-
-      if (dates.length > 31) {
-        setRecords([]);
-        setError("Please select a date range of 31 days or less.");
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-      setError(null);
-
-      try {
-        const responses = await Promise.all(
-          dates.map((date) =>
-            apiRequest<AttendanceResponse[]>(
-              `/api/attendance?batchId=${batchId}&date=${date}`,
-            ),
-          ),
-        );
-
-        if (!active) return;
-
-        setRecords(
-          responses.flat().map((item) => ({
-            id: item.id,
-            studentId: item.studentId,
-            studentName: item.studentName,
-            date: item.attendanceDate,
-            status: item.status,
-            uniformIssues: item.uniformIssues ?? [],
-            markedVia: item.markedVia,
-          })),
-        );
-      } catch (err) {
-        if (!active) return;
-        setError(getErrorMessage(err));
-        setRecords([]);
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    void load();
-
-    return () => {
-      active = false;
-    };
-  }, [batchId, fromDate, toDate]);
+    void loadAttendance();
+  }, [loadAttendance]);
 
   const filteredRecords = useMemo(() => {
     return records.filter((record) => {
@@ -407,22 +374,45 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
       )}
 
       {/* Summary */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-xl border border-border bg-surface p-3">
-          <p className="text-xs text-text-muted">Total</p>
-          <p className="mt-1 text-2xl font-semibold">{records.length}</p>
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <div className="rounded-2xl border border-border bg-surface p-3.5 shadow-sm sm:p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted sm:text-xs">
+              {filter === "TODAY" ? "Total Students" : "Total Records"}
+            </p>
+            <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex">
+              <Users size={16} />
+            </span>
+          </div>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-text-primary sm:text-3xl">
+            {filter === "TODAY" ? totalBatchStudents : records.length}
+          </p>
         </div>
 
-        <div className="rounded-xl border border-border bg-surface p-3">
-          <p className="text-xs text-text-muted">Present</p>
-          <p className="mt-1 text-2xl font-semibold text-green-600">
+        <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3.5 shadow-sm sm:p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-primary-dark sm:text-xs">
+              Present
+            </p>
+            <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary sm:flex">
+              <UserCheck size={16} />
+            </span>
+          </div>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-primary sm:text-3xl">
             {totalPresent}
           </p>
         </div>
 
-        <div className="rounded-xl border border-border bg-surface p-3">
-          <p className="text-xs text-text-muted">Absent</p>
-          <p className="mt-1 text-2xl font-semibold text-red-600">
+        <div className="rounded-2xl border border-rose-200/80 bg-rose-50/70 p-3.5 shadow-sm sm:p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700 sm:text-xs">
+              Absent
+            </p>
+            <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600 sm:flex">
+              <UserX size={16} />
+            </span>
+          </div>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-rose-600 sm:text-3xl">
             {totalAbsent}
           </p>
         </div>

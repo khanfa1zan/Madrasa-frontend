@@ -108,7 +108,7 @@ export default function SuperAdminNavbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-xl">
+      <header className="relative z-40 border-b border-border bg-surface/95 backdrop-blur-xl">
         <div className="flex h-16 items-center justify-between fix">
           {/* Brand */}
           <div className="flex items-center gap-3">

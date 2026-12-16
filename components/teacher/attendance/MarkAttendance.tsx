@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { CalendarDays, Users } from "lucide-react";
 import { apiRequest, ApiError } from "@/lib/api/api-client";
 import LoadingButton from "@/components/ui/LoadingButton";
 import {
@@ -343,30 +344,59 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
   return (
     <LoadingReveal>
       <section className="space-y-4">
-        <div className="inline-flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-primary-light text-primary">
-            ♟
-          </span>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex items-center gap-3.5 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
+              <CalendarDays size={20} />
+            </span>
 
-          <div>
-            <p className="text-sm font-bold">Batch {batchId}</p>
-            <p className="text-xs text-text-secondary">
-              Total Students: {students.length}
-            </p>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-text-muted">
+                Today&apos;s Date &amp; Day
+              </p>
+              <h2 className="mt-0.5 text-base font-bold text-text-primary">
+                {formattedDate}
+              </h2>
+              <p className="text-xs font-medium text-primary">{formattedDay}</p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-4 rounded-2xl bg-surface p-5 shadow-sm">
-          <div className="flex size-14 items-center justify-center rounded-xl bg-primary-light text-2xl text-primary">
-            ▣
-          </div>
+          <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-surface p-3 shadow-sm">
+            <div className="flex flex-col justify-center rounded-xl bg-surface-muted/70 px-3 py-2.5">
+              <p className="flex items-center gap-1 text-[11px] font-medium text-text-muted">
+                <Users size={12} className="text-primary" />
+                Total
+              </p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-text-primary">
+                {students.length}
+              </p>
+            </div>
 
-          <div>
-            <p className="text-xs font-bold text-text-muted">
-              TODAY&apos;S DATE & DAY
-            </p>
-            <h2 className="mt-1 text-lg font-bold">{formattedDate}</h2>
-            <p className="text-sm text-primary">{formattedDay}</p>
+            <div className="flex flex-col justify-center rounded-xl bg-emerald-50/80 px-3 py-2.5">
+              <p className="text-[11px] font-medium text-primary-dark">
+                Present
+              </p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-primary">
+                {
+                  students.filter(
+                    (student) =>
+                      student.alreadyMarked && student.status === "PRESENT",
+                  ).length
+                }
+              </p>
+            </div>
+
+            <div className="flex flex-col justify-center rounded-xl bg-rose-50/80 px-3 py-2.5">
+              <p className="text-[11px] font-medium text-rose-700">Absent</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-rose-600">
+                {
+                  students.filter(
+                    (student) =>
+                      student.alreadyMarked && student.status === "ABSENT",
+                  ).length
+                }
+              </p>
+            </div>
           </div>
         </div>
 

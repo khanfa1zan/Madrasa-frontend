@@ -286,7 +286,7 @@ export default function AddStudentModal({
                 maxLength={10}
                 value={phone}
                 onChange={(event) =>
-                  setPhone(event.target.value.replace(/\D/g, ""))
+                  setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
                 }
                 placeholder="98765 43210"
                 className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm outline-none"

@@ -1,12 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { FormEvent } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
+import { Trash2 } from "lucide-react";
 import { apiRequest } from "@/lib/api/api-client";
-import LoadingButton from "@/components/ui/LoadingButton";
 import {
   DashboardSkeleton,
   LoadingReveal,
@@ -15,7 +13,7 @@ import {
 import { useToast } from "@/providers/ToastProvider";
 import CreateBatchModal from "./modals/CreateBatchModal";
 import EditBatchModal from "./modals/EditBatchModal";
-import SuperAdminBottomNav from "../layout/SuperAdminBottomNav";
+import DeleteBatchModal from "./modals/DeleteBatchModal";
 
 interface BatchTeacher {
   id: number;
@@ -32,20 +30,6 @@ interface Batch {
   teachers: BatchTeacher[];
 }
 
-const navigation = [
-  { label: "Overview", href: "/super-admin", icon: "▦" },
-  { label: "Batches", href: "/super-admin/batches", icon: "▤" },
-  { label: "Students", href: "/super-admin/students", icon: "♙" },
-  { label: "Attendance", href: "/super-admin/attendance", icon: "▣" },
-  { label: "Fees", href: "/super-admin/fees", icon: "₹" },
-];
-
-const initialForm = {
-  batchName: "",
-  startTime: "",
-  endTime: "",
-};
-
 function formatTime(time: string) {
   const [hours, minutes] = time.split(":").map(Number);
 
@@ -57,13 +41,11 @@ function formatTime(time: string) {
 }
 
 export default function SuperAdminBatchesScreen() {
-  const pathname = usePathname();
   const { showToast } = useToast();
 
   const [batches, setBatches] = useState<Batch[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [deactivatingId, setDeactivatingId] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   // Create modal
@@ -73,13 +55,16 @@ export default function SuperAdminBatchesScreen() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingBatch, setEditingBatch] = useState<Batch | null>(null);
 
+  // Delete confirmation modal
+  const [batchToDelete, setBatchToDelete] = useState<Batch | null>(null);
+
   const fetchBatches = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
       const result = await apiRequest<Batch[]>("/api/batches");
-      setBatches(result);
+      setBatches(result.filter((batch) => batch.isActive));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load batches.");
     } finally {
@@ -111,41 +96,37 @@ export default function SuperAdminBatchesScreen() {
     setEditingBatch(null);
   }
 
-  // DEACTIVATE BATCH
+  // DELETE BATCH (soft-delete via backend)
 
-  async function deactivateBatch(batch: Batch) {
-    if (deactivatingId !== null) return;
-
-    const confirmed = window.confirm(`Deactivate ${batch.batchName}?`);
-
-    if (!confirmed) return;
+  async function deleteBatch(batchId: number) {
+    const targetBatch = batches.find((item) => item.id === batchId);
 
     try {
-      setDeactivatingId(batch.id);
       setError("");
 
-      await apiRequest<void>(`/api/batches/${batch.id}`, {
+      await apiRequest<void>(`/api/batches/${batchId}`, {
         method: "DELETE",
       });
 
+      setBatches((current) => current.filter((item) => item.id !== batchId));
+
       showToast({
         variant: "success",
-        title: "Batch deactivated",
-        description: `${batch.batchName} is now inactive.`,
+        title: "Batch deleted",
+        description: targetBatch
+          ? `${targetBatch.batchName} has been deleted.`
+          : "The batch has been deleted.",
       });
-
-      await fetchBatches();
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Failed to deactivate batch.";
+        err instanceof Error ? err.message : "Failed to delete batch.";
       setError(message);
       showToast({
         variant: "error",
-        title: "Unable to deactivate batch",
+        title: "Unable to delete batch",
         description: message,
       });
-    } finally {
-      setDeactivatingId(null);
+      throw new Error(message);
     }
   }
 
@@ -286,26 +267,24 @@ export default function SuperAdminBatchesScreen() {
                       Edit
                     </button>
 
-                    <Link
-                      href={`/super-admin/batches/${batch.id}`}
-                      className="text-xs font-semibold text-primary"
-                    >
-                      Manage Batch →
-                    </Link>
-
-                    {batch.isActive && (
-                      <LoadingButton
-                        type="button"
-                        isLoading={deactivatingId === batch.id}
-                        loadingText="Deactivating..."
-                        spinnerSize="xs"
-                        disabled={deactivatingId !== null}
-                        onClick={() => void deactivateBatch(batch)}
-                        className="text-xs font-medium text-red-600 disabled:opacity-50"
+                    <div className="flex items-center gap-3">
+                      <Link
+                        href={`/super-admin/batches/${batch.id}`}
+                        className="text-xs font-semibold text-primary"
                       >
-                        Deactivate
-                      </LoadingButton>
-                    )}
+                        Manage Batch →
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => setBatchToDelete(batch)}
+                        aria-label={`Delete ${batch.batchName}`}
+                        title="Delete batch"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-muted transition hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
                   </div>
                 </motion.article>
               ))}
@@ -331,7 +310,12 @@ export default function SuperAdminBatchesScreen() {
         />
       )}
 
-      {/* <SuperAdminBottomNav /> */}
+      {/* DELETE BATCH MODAL */}
+      <DeleteBatchModal
+        batch={batchToDelete}
+        onClose={() => setBatchToDelete(null)}
+        onConfirm={deleteBatch}
+      />
     </div>
   );
 }

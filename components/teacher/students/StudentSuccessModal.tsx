@@ -2,6 +2,7 @@
 "use client";
 
 import type { Student } from "@/components/teacher/students/StudentScreen";
+import StudentPhotoAvatar from "@/components/teacher/students/StudentPhotoAvatar";
 
 interface StudentSuccessModalProps {
   student: Student;
@@ -12,13 +13,6 @@ export default function StudentSuccessModal({
   student,
   onClose,
 }: StudentSuccessModalProps) {
-  const initials = student.fullName
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
   return (
     <>
       <div className="fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm" />
@@ -41,9 +35,11 @@ export default function StudentSuccessModal({
 
           <div className="space-y-4 rounded-xl bg-surface-muted p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-light font-bold text-primary">
-                {initials}
-              </div>
+              <StudentPhotoAvatar
+                studentId={student.id}
+                fullName={student.fullName}
+                size="md"
+              />
 
               <div>
                 <p className="font-semibold">{student.fullName}</p>

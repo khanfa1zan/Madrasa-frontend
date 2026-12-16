@@ -92,7 +92,7 @@ export default function SuperAdminStudentsScreen() {
 
         if (!active) return;
 
-        setBatches(response);
+        setBatches(response.filter((batch) => batch.isActive));
       } catch (err) {
         if (!active) return;
 

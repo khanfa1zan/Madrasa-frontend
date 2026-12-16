@@ -1,12 +1,15 @@
 "use client";
 
+import { useState } from "react";
+import { Eye, Pencil, Search, Trash2, Users } from "lucide-react";
 import type { Student } from "@/components/teacher/students/StudentScreen";
 import DeleteStudentModal from "@/components/teacher/students/DeleteStudentModal";
-import { useState } from "react";
 import AddStudentModal, {
   type AddStudentData,
 } from "@/components/teacher/students/AddStudentModal";
 import EditStudentModal from "@/components/teacher/students/EditStudentModal";
+import StudentInfoModal from "@/components/teacher/students/StudentInfoModal";
+import StudentQRModal from "@/components/teacher/students/StudentQRModal";
 
 interface StudentListProps {
   students: Student[];
@@ -29,6 +32,8 @@ export default function StudentList({
   onDeleteStudent,
 }: StudentListProps) {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [viewingStudent, setViewingStudent] = useState<Student | null>(null);
+  const [qrStudent, setQrStudent] = useState<Student | null>(null);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [deletingStudent, setDeletingStudent] = useState<Student | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -55,8 +60,8 @@ export default function StudentList({
       <div className="rounded-xl bg-surface p-4 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-xl text-white">
-              <span>👥</span>
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
+              <Users size={22} />
             </div>
 
             <div className="min-w-0">
@@ -101,9 +106,10 @@ export default function StudentList({
 
       {/* Search */}
       <div className="relative">
-        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted">
-          ⌕
-        </span>
+        <Search
+          size={16}
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted"
+        />
 
         <input
           type="search"
@@ -164,20 +170,24 @@ export default function StudentList({
                       </td>
 
                       <td className="px-3 py-4">
-                        <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setViewingStudent(student)}
+                          className="flex items-center gap-2.5 text-left transition hover:opacity-80"
+                        >
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary">
                             {initials}
                           </div>
 
                           <div>
-                            <p className="text-sm font-semibold">
+                            <p className="text-sm font-semibold text-text-primary">
                               {student.fullName}
                             </p>
-                            <p className="mt-1 text-xs text-text-muted">
+                            <p className="mt-0.5 text-xs text-text-muted">
                               Roll #{student.rollNumber}
                             </p>
                           </div>
-                        </div>
+                        </button>
                       </td>
 
                       <td className="px-3 py-4 text-sm text-text-secondary">
@@ -192,20 +202,32 @@ export default function StudentList({
                         <div className="flex items-center justify-center gap-2">
                           <button
                             type="button"
+                            onClick={() => setViewingStudent(student)}
+                            title="View student details"
+                            aria-label={`View details for ${student.fullName}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-muted text-text-secondary transition hover:bg-primary-light hover:text-primary"
+                          >
+                            <Eye size={15} />
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => setEditingStudent(student)}
                             title="Edit student"
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-light text-primary"
+                            aria-label={`Edit ${student.fullName}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-light text-primary transition hover:opacity-85"
                           >
-                            ✎
+                            <Pencil size={14} />
                           </button>
 
                           <button
                             type="button"
                             onClick={() => setDeletingStudent(student)}
                             title="Delete student"
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 text-red-600"
+                            aria-label={`Delete ${student.fullName}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 text-red-600 transition hover:bg-red-200"
                           >
-                            ×
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       </td>
@@ -231,6 +253,21 @@ export default function StudentList({
           setEditingStudent(null);
         }}
       />
+      <StudentInfoModal
+        student={viewingStudent}
+        onClose={() => setViewingStudent(null)}
+        onEdit={(student) => setEditingStudent(student)}
+        onViewQR={(student) => setQrStudent(student)}
+      />
+
+      {qrStudent && (
+        <StudentQRModal
+          qrToken={qrStudent.qrToken}
+          studentName={qrStudent.fullName}
+          onClose={() => setQrStudent(null)}
+        />
+      )}
+
       <DeleteStudentModal
         student={deletingStudent}
         onClose={() => {

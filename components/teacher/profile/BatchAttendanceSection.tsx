@@ -69,11 +69,18 @@ export default function BatchAttendanceSection({
   onMonthChange,
   onSelectBatch,
 }: BatchAttendanceSectionProps) {
-  const presentDays = attendance.filter(
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+  const recordedDays = attendance.filter(
+    (item) => item.attendanceDate <= todayIso,
+  );
+
+  const presentDays = recordedDays.filter(
     (item) => item.status === "PRESENT",
   ).length;
 
-  const absentDays = attendance.filter(
+  const absentDays = recordedDays.filter(
     (item) => item.status === "ABSENT",
   ).length;
 
@@ -167,6 +174,12 @@ export default function BatchAttendanceSection({
                   label="Loading attendance..."
                 />
               </div>
+            ) : attendance.length === 0 ? (
+              !error && (
+                <p className="py-6 text-center text-sm text-text-muted">
+                  No attendance records found for this month.
+                </p>
+              )
             ) : (
               <LoadingReveal className="mt-4 overflow-x-auto">
                 <table className="w-full min-w-max border-collapse text-center">
@@ -202,38 +215,40 @@ export default function BatchAttendanceSection({
                         Status
                       </td>
 
-                      {attendance.map((item) => (
-                        <td
-                          key={item.attendanceDate}
-                          className="border-b border-border px-2 py-4"
-                        >
-                          <span
-                            className={`inline-flex min-w-[34px] justify-center rounded-md px-2 py-1 text-[10px] font-bold ${
-                              item.status === "PRESENT"
-                                ? "bg-green-100 text-green-700"
-                                : item.status === "ABSENT"
-                                  ? "bg-red-100 text-red-700"
-                                  : "bg-gray-100 text-gray-600"
-                            }`}
+                      {attendance.map((item) => {
+                        const isFuture = item.attendanceDate > todayIso;
+
+                        return (
+                          <td
+                            key={item.attendanceDate}
+                            className="border-b border-border px-2 py-4"
                           >
-                            {item.status === "PRESENT"
-                              ? "P"
-                              : item.status === "ABSENT"
-                                ? "A"
-                                : "H"}
-                          </span>
-                        </td>
-                      ))}
+                            {isFuture ? (
+                              <span className="text-xs text-text-muted">—</span>
+                            ) : (
+                              <span
+                                className={`inline-flex min-w-[34px] justify-center rounded-md px-2 py-1 text-[10px] font-bold ${
+                                  item.status === "PRESENT"
+                                    ? "bg-green-100 text-green-700"
+                                    : item.status === "ABSENT"
+                                      ? "bg-red-100 text-red-700"
+                                      : "bg-gray-100 text-gray-600"
+                                }`}
+                              >
+                                {item.status === "PRESENT"
+                                  ? "P"
+                                  : item.status === "ABSENT"
+                                    ? "A"
+                                    : "H"}
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
                     </tr>
                   </tbody>
                 </table>
               </LoadingReveal>
-            )}
-
-            {!isLoadingAttendance && !error && attendance.length === 0 && (
-              <p className="py-6 text-center text-sm text-text-muted">
-                No attendance records found for this month.
-              </p>
             )}
 
             <div className="mt-4 flex flex-wrap gap-4 text-[11px] text-text-muted">

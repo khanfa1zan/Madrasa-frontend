@@ -84,8 +84,10 @@ export default function SuperAdminOverview() {
           apiRequest<Batch[]>("/api/batches"),
         ]);
 
+        const activeBatches = batchList.filter((batch) => batch.isActive);
+
         const batchResults = await Promise.all(
-          batchList.map(async (batch) => {
+          activeBatches.map(async (batch) => {
             const financial = await apiRequest<FeeSummary>(
               `/api/fees/summary?feeMonth=${feeMonth}&batchId=${batch.id}`,
             );

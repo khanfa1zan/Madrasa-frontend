@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { X } from "lucide-react";
 import LoadingButton from "@/components/ui/LoadingButton";
 import type { Student } from "@/components/teacher/students/StudentScreen";
 
@@ -10,34 +11,43 @@ interface EditStudentModalProps {
   onSave: (updatedStudent: Student) => Promise<void>;
 }
 
-export default function EditStudentModal({
+/** Extracts the 10-digit local Indian mobile number without any country code prefix. */
+function extractLocalIndianMobile(rawPhone: string): string {
+  let digits = rawPhone.replace(/\D/g, "");
+
+  while (digits.length > 10 && digits.startsWith("91")) {
+    digits = digits.slice(2);
+  }
+
+  if (digits.length === 11 && digits.startsWith("0")) {
+    digits = digits.slice(1);
+  }
+
+  return digits.slice(-10);
+}
+
+function EditStudentForm({
   student,
   onClose,
   onSave,
-}: EditStudentModalProps) {
-  const [fullName, setFullName] = useState("");
-  const [address, setAddress] = useState("");
-  const [phone, setPhone] = useState("");
-  const [gender, setGender] = useState<"BOY" | "GIRL">("BOY");
+}: {
+  student: Student;
+  onClose: () => void;
+  onSave: (updatedStudent: Student) => Promise<void>;
+}) {
+  const [fullName, setFullName] = useState(student.fullName);
+  const [address, setAddress] = useState(student.address);
+  const [phone, setPhone] = useState(() =>
+    extractLocalIndianMobile(student.parentWhatsApp),
+  );
+  const [gender, setGender] = useState<"BOY" | "GIRL">(student.gender);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (student) {
-      setFullName(student.fullName);
-      setAddress(student.address);
-      setPhone(student.parentWhatsApp.replace("+91 ", ""));
-      setGender(student.gender);
-      setError("");
-    }
-  }, [student]);
-
-  if (!student) return null;
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!student || saving) return;
+    if (saving) return;
 
     if (!/^[6-9]\d{9}$/.test(phone)) {
       setError("Enter a valid 10-digit Indian mobile number.");
@@ -57,7 +67,7 @@ export default function EditStudentModal({
         ...student,
         fullName: fullName.trim(),
         address: address.trim(),
-        parentWhatsApp: `+91 ${phone}`,
+        parentWhatsApp: `+91${phone}`,
         gender,
       });
     } catch (err) {
@@ -90,9 +100,10 @@ export default function EditStudentModal({
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="text-2xl disabled:opacity-50"
+            aria-label="Close dialog"
+            className="rounded-full p-1 transition hover:bg-white/10 disabled:opacity-50"
           >
-            ×
+            <X size={20} />
           </button>
         </div>
 
@@ -152,7 +163,7 @@ export default function EditStudentModal({
                 maxLength={10}
                 value={phone}
                 onChange={(event) =>
-                  setPhone(event.target.value.replace(/\D/g, ""))
+                  setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
                 }
                 className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm outline-none"
               />
@@ -183,5 +194,22 @@ export default function EditStudentModal({
         </form>
       </div>
     </div>
+  );
+}
+
+export default function EditStudentModal({
+  student,
+  onClose,
+  onSave,
+}: EditStudentModalProps) {
+  if (!student) return null;
+
+  return (
+    <EditStudentForm
+      key={`${student.id}-${student.parentWhatsApp}-${student.fullName}`}
+      student={student}
+      onClose={onClose}
+      onSave={onSave}
+    />
   );
 }

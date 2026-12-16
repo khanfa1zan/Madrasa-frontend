@@ -6,7 +6,7 @@ import {
   Html5QrcodeCameraScanConfig,
   Html5QrcodeSupportedFormats,
 } from "html5-qrcode";
-import { SwitchCamera } from "lucide-react";
+import { AlertCircle, Check, SwitchCamera } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
 
@@ -108,6 +108,8 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
   const [cameras, setCameras] = useState<string[]>([]);
   const [currentCameraIndex, setCurrentCameraIndex] = useState(0);
   const [isScanning, setIsScanning] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [qrBoxSize, setQrBoxSize] = useState(224);
   const [notification, setNotification] = useState<NotificationData | null>(
     null,
   );
@@ -146,7 +148,15 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
 
         const config: Html5QrcodeCameraScanConfig = {
           fps: 20,
-          qrbox: { width: 280, height: 280 },
+          qrbox: (viewfinderWidth, viewfinderHeight) => {
+            const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+            const size = Math.max(
+              180,
+              Math.min(264, Math.floor(minEdge * 0.68)),
+            );
+            setQrBoxSize((prev) => (prev === size ? prev : size));
+            return { width: size, height: size };
+          },
           aspectRatio: 1.0,
           disableFlip: false,
         };
@@ -164,6 +174,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
             }
 
             processingRef.current = true;
+            setIsProcessing(true);
             lastScannedRef.current = decodedText;
             setScanStatus("Processing attendance...");
 
@@ -209,6 +220,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
               // Reset processing state after a short cooldown (500ms)
               setTimeout(() => {
                 processingRef.current = false;
+                setIsProcessing(false);
                 lastScannedRef.current = "";
               }, 500);
             }
@@ -286,7 +298,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
         <div className="flex items-center gap-2 rounded-full bg-primary-light px-3 py-1.5">
           <span
             className={`h-2 w-2 rounded-full ${
-              processingRef.current
+              isProcessing
                 ? "animate-pulse bg-amber-500"
                 : isScanning
                   ? "bg-green-600"
@@ -294,7 +306,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
             }`}
           />
           <span className="text-xs font-medium text-primary">
-            {processingRef.current
+            {isProcessing
               ? "Processing"
               : isScanning
                 ? "Active"
@@ -318,8 +330,8 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
                 role="status"
                 className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-3 shadow-sm"
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-lg font-bold text-green-700">
-                  ✓
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
+                  <Check size={18} strokeWidth={2.5} />
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-green-800">
@@ -335,8 +347,8 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
                 role="alert"
                 className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3 shadow-sm"
               >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-sm font-bold text-red-600">
-                  !
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
+                  <AlertCircle size={17} />
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-red-800">
@@ -354,37 +366,36 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
 
       {/* Scanner Container */}
       <div className="relative overflow-hidden rounded-2xl border-2 border-primary/20 bg-black shadow-lg">
+        {/* Hide html5-qrcode's default white corner borders inside #qr-shaded-region so only our green frame renders */}
         <div
           id="qr-reader"
-          className="relative mx-auto w-full overflow-hidden"
-          style={{ minHeight: "400px" }}
+          className="relative mx-auto min-h-[372px] w-full overflow-hidden sm:min-h-[400px] [&_#qr-shaded-region>div]:!hidden [&_video]:!h-full [&_video]:min-h-[372px] sm:[&_video]:min-h-[400px] [&_video]:!w-full [&_video]:!object-cover"
         />
 
-        {/* Camera Switch Button - Overlay on scanner */}
+        {/* Camera Switch Button - Spaced away from right edge and below scan frame */}
         {cameras.length > 1 && isScanning && (
           <motion.button
             type="button"
             onClick={switchCamera}
             whileTap={{ scale: 0.9 }}
-            className="absolute bottom-4 right-4 z-10 flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-primary shadow-lg backdrop-blur-sm transition hover:bg-white"
+            className="absolute bottom-3.5 right-[max(1.5rem,calc(env(safe-area-inset-right)+1.25rem))] z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-primary shadow-lg backdrop-blur-sm transition hover:bg-white"
             aria-label="Switch camera"
           >
-            <SwitchCamera size={22} strokeWidth={2} />
+            <SwitchCamera size={20} strokeWidth={2} />
           </motion.button>
         )}
 
-        {/* Scanning frame corners */}
+        {/* Single symmetrical green scanning frame corners */}
         {isScanning && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="relative h-72 w-72">
-              {/* Top-left corner */}
-              <div className="absolute left-0 top-0 h-8 w-8 border-l-4 border-t-4 border-primary" />
-              {/* Top-right corner */}
-              <div className="absolute right-0 top-0 h-8 w-8 border-r-4 border-t-4 border-primary" />
-              {/* Bottom-left corner */}
-              <div className="absolute bottom-0 left-0 h-8 w-8 border-b-4 border-l-4 border-primary" />
-              {/* Bottom-right corner */}
-              <div className="absolute bottom-0 right-0 h-8 w-8 border-b-4 border-r-4 border-primary" />
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+            <div
+              className="relative"
+              style={{ width: `${qrBoxSize}px`, height: `${qrBoxSize}px` }}
+            >
+              <div className="absolute left-0 top-0 h-8 w-8 rounded-tl-sm border-l-4 border-t-4 border-primary" />
+              <div className="absolute right-0 top-0 h-8 w-8 rounded-tr-sm border-r-4 border-t-4 border-primary" />
+              <div className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-sm border-b-4 border-l-4 border-primary" />
+              <div className="absolute bottom-0 right-0 h-8 w-8 rounded-br-sm border-b-4 border-r-4 border-primary" />
             </div>
           </div>
         )}
@@ -395,7 +406,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
         aria-live="polite"
         className="flex items-center justify-center gap-2 rounded-lg bg-surface-muted px-4 py-3"
       >
-        {processingRef.current ? (
+        {isProcessing ? (
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         ) : (
           <span
