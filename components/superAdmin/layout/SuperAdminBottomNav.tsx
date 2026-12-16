@@ -175,39 +175,35 @@ import {
   Wallet,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-
-type Props = {
-  batchId?: number | string;
-  activeItem?: "Overview" | "Batches" | "Students" | "Attendance" | "Fees";
-};
+import { useLanguage } from "@/providers/LanguageProvider";
 
 const navigation = [
   {
-    label: "Overview",
+    key: "overview" as const,
     href: "/super-admin",
     icon: LayoutDashboard,
     requiresBatch: false,
   },
   {
-    label: "Batches",
+    key: "batches" as const,
     href: "/super-admin/batches",
     icon: Layers,
     requiresBatch: false,
   },
   {
-    label: "Students",
+    key: "students" as const,
     href: "/super-admin/students",
     icon: Users,
     requiresBatch: true,
   },
   {
-    label: "Attendance",
+    key: "attendance" as const,
     href: "/super-admin/attendance",
     icon: CalendarCheck,
     requiresBatch: true,
   },
   {
-    label: "Fees",
+    key: "fees" as const,
     href: "/super-admin/fees",
     icon: Wallet,
     requiresBatch: true,
@@ -215,6 +211,7 @@ const navigation = [
 ];
 
 export default function SuperAdminBottomNav() {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -243,7 +240,7 @@ export default function SuperAdminBottomNav() {
             className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-[#0A452E] px-2   md:px-5 py-3 text-sm font-medium text-white shadow-xl"
             role="status"
           >
-            Please select a batch first.
+            {t.common.pleaseSelectBatchFirst}
           </motion.div>
         )}
       </AnimatePresence>
@@ -262,8 +259,9 @@ export default function SuperAdminBottomNav() {
               "/super-admin/batches/",
             );
 
+            const label = t.nav[item.key];
             const selected =
-              item.label === "Fees" && isBatchWorkspace
+              item.key === "fees" && isBatchWorkspace
                 ? true
                 : item.href === "/super-admin"
                   ? pathname === item.href
@@ -289,7 +287,7 @@ export default function SuperAdminBottomNav() {
                   className="flex flex-col items-center gap-1"
                 >
                   <Icon size={21} strokeWidth={selected ? 2.4 : 1.8} />
-                  <span>{item.label}</span>
+                  <span>{label}</span>
                 </motion.span>
               </>
             );

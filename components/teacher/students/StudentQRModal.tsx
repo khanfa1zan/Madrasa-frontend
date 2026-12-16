@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import StudentQRCode from "@/components/teacher/attendance/StudentQRCode";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 interface StudentQRModalProps {
   qrToken: string;
@@ -14,6 +15,7 @@ export default function StudentQRModal({
   studentName,
   onClose,
 }: StudentQRModalProps) {
+  const { t } = useLanguage();
   const qrRef = useRef<HTMLDivElement>(null);
 
   function downloadQR() {
@@ -90,12 +92,12 @@ export default function StudentQRModal({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">Student QR Code</h2>
+          <h2 className="text-lg font-bold">{t.studentsPage.qrModalTitle}</h2>
           <button
             type="button"
             onClick={onClose}
             className="text-xl text-text-muted"
-            aria-label="Close"
+            aria-label={t.common.close}
           >
             ×
           </button>
@@ -112,7 +114,7 @@ export default function StudentQRModal({
               onClick={downloadQR}
               className="rounded-xl bg-primary py-3 text-sm font-semibold text-white"
             >
-              Download QR
+              {t.studentsPage.downloadQr}
             </button>
 
             <button
@@ -120,7 +122,7 @@ export default function StudentQRModal({
               onClick={printQR}
               className="rounded-xl border border-border py-3 text-sm font-semibold"
             >
-              Print QR
+              {t.studentsPage.printQr}
             </button>
           </div>
         )}

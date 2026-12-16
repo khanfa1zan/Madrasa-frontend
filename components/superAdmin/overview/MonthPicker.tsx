@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 interface MonthPickerProps {
   value: string; // YYYY-MM
@@ -39,9 +40,9 @@ function parseMonthString(monthStr: string): { year: number; month: number } {
   };
 }
 
-function formatMonthLabel(monthStr: string): string {
+function formatMonthLabel(monthStr: string, locale: string): string {
   const { year, month } = parseMonthString(monthStr);
-  return new Date(year, month - 1, 1).toLocaleDateString("en-IN", {
+  return new Date(year, month - 1, 1).toLocaleDateString(locale, {
     month: "long",
     year: "numeric",
   });
@@ -63,6 +64,8 @@ export default function MonthPicker({
   onChange,
   disabled = false,
 }: MonthPickerProps) {
+  const { language, t } = useLanguage();
+  const locale = language === "ur" ? "ur-PK" : "en-IN";
   const shouldReduceMotion = useReducedMotion();
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -135,10 +138,10 @@ export default function MonthPicker({
           type="button"
           onClick={() => handleStepMonth(-1)}
           disabled={disabled}
-          aria-label="Previous month"
+          aria-label={t.overview.previousMonth}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-text-secondary transition hover:bg-surface-muted hover:text-primary active:scale-95 disabled:opacity-50"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
         </button>
 
         <button
@@ -147,15 +150,15 @@ export default function MonthPicker({
           disabled={disabled}
           aria-expanded={isOpen}
           aria-haspopup="dialog"
-          aria-label="Choose month and year"
-          className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 text-left transition hover:bg-surface-muted/70 disabled:opacity-50"
+          aria-label={t.overview.chooseMonthYear}
+          className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 text-start transition hover:bg-surface-muted/70 disabled:opacity-50"
         >
           <span className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0F5A3E]/10 text-[#0F5A3E]">
               <Calendar className="h-3.5 w-3.5" />
             </span>
             <span className="truncate text-sm font-semibold text-text-primary">
-              {formatMonthLabel(value)}
+              {formatMonthLabel(value, locale)}
             </span>
           </span>
 
@@ -170,10 +173,10 @@ export default function MonthPicker({
           type="button"
           onClick={() => handleStepMonth(1)}
           disabled={disabled}
-          aria-label="Next month"
+          aria-label={t.overview.nextMonth}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-text-secondary transition hover:bg-surface-muted hover:text-primary active:scale-95 disabled:opacity-50"
         >
-          <ChevronRight className="h-4 w-4" />
+          <ChevronRight className="h-4 w-4 rtl:rotate-180" />
         </button>
       </div>
 
@@ -181,7 +184,7 @@ export default function MonthPicker({
         {isOpen && (
           <motion.div
             role="dialog"
-            aria-label="Select month and year"
+            aria-label={t.overview.chooseMonthYear}
             initial={
               shouldReduceMotion
                 ? { opacity: 0 }
@@ -197,17 +200,17 @@ export default function MonthPicker({
               duration: shouldReduceMotion ? 0.1 : 0.2,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-border bg-surface p-3.5 shadow-xl sm:left-0 sm:right-auto sm:w-80"
+            className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-border bg-surface p-3.5 shadow-xl sm:start-0 sm:end-auto sm:w-80"
           >
             {/* Year Navigation */}
             <div className="mb-3 flex items-center justify-between border-b border-border pb-2.5">
               <button
                 type="button"
                 onClick={() => setBrowsingYear((y) => y - 1)}
-                aria-label="Previous year"
+                aria-label={t.overview.previousYear}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-text-secondary transition hover:border-primary/40 hover:text-primary active:scale-95"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
               </button>
 
               <AnimatePresence mode="wait" initial={false}>
@@ -230,10 +233,10 @@ export default function MonthPicker({
               <button
                 type="button"
                 onClick={() => setBrowsingYear((y) => y + 1)}
-                aria-label="Next year"
+                aria-label={t.overview.nextYear}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-text-secondary transition hover:border-primary/40 hover:text-primary active:scale-95"
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-4 w-4 rtl:rotate-180" />
               </button>
             </div>
 

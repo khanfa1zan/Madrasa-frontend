@@ -29,6 +29,7 @@
 
   /* Typography */
   --font-primary: var(--font-plus-jakarta-sans);
+  --font-urdu: var(--font-noto-nastaliq-urdu);
 }
 
 /* ==============================
@@ -70,6 +71,26 @@ body {
   margin: 0;
   background-color: var(--background);
   color: var(--text-primary);
+  font-family: var(--font-primary), sans-serif;
+}
+
+html[lang="ur"] body {
+  font-family: var(--font-urdu), var(--font-primary), sans-serif;
+  line-height: 1.75;
+}
+
+html[lang="ur"] input,
+html[lang="ur"] select,
+html[lang="ur"] textarea,
+html[lang="ur"] button {
+  font-family: inherit;
+}
+
+html[lang="ur"] input[type="email"],
+html[lang="ur"] input[type="tel"],
+html[lang="ur"] input[type="date"],
+html[lang="ur"] input[type="month"],
+html[lang="ur"] input[type="time"] {
   font-family: var(--font-primary), sans-serif;
 }
 

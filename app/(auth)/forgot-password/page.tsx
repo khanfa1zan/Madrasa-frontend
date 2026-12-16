@@ -7,11 +7,13 @@ import {
   resetPassword,
 } from "@/lib/store/features/auth/authThunks";
 import { useAppDispatch } from "@/lib/store/hooks";
+import LanguageToggle from "@/components/ui/LanguageToggle";
 import LoadingButton from "@/components/ui/LoadingButton";
+import { useLanguage } from "@/providers/LanguageProvider";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 
 export default function ForgotPasswordPage() {
+  const { t } = useLanguage();
   const dispatch = useAppDispatch();
   const router = useRouter();
 
@@ -85,26 +87,26 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  useEffect(() => {
-    handleStartOver();
-  }, []);
   return (
     <main className="min-h-screen flex justify-center bg-background px-4 py-3">
       <div className="w-full max-w-[440px]">
-        <header className="rounded-xl bg-primary px-4 py-4 text-white shadow-sm">
-          <h1 className="text-base font-semibold">Madrasa-e-Taiba</h1>
-          <p className="mt-1 text-xs text-primary-light">Teacher Portal</p>
+        <header className="flex items-center justify-between rounded-xl bg-primary px-4 py-4 text-white shadow-sm">
+          <div>
+            <h1 className="text-base font-semibold">{t.common.madrasaName}</h1>
+            <p className="mt-1 text-xs text-primary-light">
+              {t.common.teacherPortal}
+            </p>
+          </div>
+          <LanguageToggle variant="dark" />
         </header>
 
         <section className="mt-4 rounded-xl bg-surface p-5 shadow-sm">
           <h2 className="text-center text-base font-semibold">
-            {step === 1 ? "Forgot Password?" : "Reset Password"}
+            {step === 1 ? t.auth.forgotPassword : t.auth.resetPasswordTitle}
           </h2>
 
           <p className="mt-2 text-center text-xs text-text-secondary">
-            {step === 1
-              ? "Enter your registered email to receive a reset OTP."
-              : "Enter the OTP sent to your email and choose a new password."}
+            {step === 1 ? t.auth.forgotSubtitle : t.auth.resetSubtitle}
           </p>
 
           {message && (
@@ -119,13 +121,13 @@ export default function ForgotPasswordPage() {
           >
             <div>
               <label className="mb-1 block text-xs font-medium text-text-secondary">
-                Email Address
+                {t.auth.emailAddress}
               </label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your registered email"
+                placeholder={t.auth.registeredEmailPlaceholder}
                 required
                 disabled={loading || step === 2}
                 className="w-full rounded-lg border border-border bg-surface-muted px-3 py-3 text-sm outline-none focus:border-primary disabled:opacity-60"
@@ -136,7 +138,7 @@ export default function ForgotPasswordPage() {
               <>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-text-secondary">
-                    6-digit OTP
+                    {t.auth.otpLabel}
                   </label>
                   <input
                     type="text"
@@ -145,7 +147,7 @@ export default function ForgotPasswordPage() {
                     pattern="[0-9]{6}"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                    placeholder="Enter OTP"
+                    placeholder={t.auth.otpPlaceholder}
                     required
                     className="w-full rounded-lg border border-border bg-surface-muted px-3 py-3 text-sm outline-none focus:border-primary"
                   />
@@ -153,7 +155,7 @@ export default function ForgotPasswordPage() {
 
                 <div>
                   <label className="mb-1 block text-xs font-medium text-text-secondary">
-                    New Password
+                    {t.auth.newPassword}
                   </label>
                   <input
                     type="password"
@@ -162,7 +164,7 @@ export default function ForgotPasswordPage() {
                     minLength={8}
                     maxLength={72}
                     autoComplete="new-password"
-                    placeholder="Enter new password"
+                    placeholder={t.auth.newPasswordPlaceholder}
                     required
                     className="w-full rounded-lg border border-border bg-surface-muted px-3 py-3 text-sm outline-none focus:border-primary"
                   />
@@ -170,7 +172,7 @@ export default function ForgotPasswordPage() {
 
                 <div>
                   <label className="mb-1 block text-xs font-medium text-text-secondary">
-                    Confirm New Password
+                    {t.auth.confirmNewPassword}
                   </label>
                   <input
                     type="password"
@@ -179,7 +181,7 @@ export default function ForgotPasswordPage() {
                     minLength={8}
                     maxLength={72}
                     autoComplete="new-password"
-                    placeholder="Confirm new password"
+                    placeholder={t.auth.confirmPasswordPlaceholder}
                     required
                     className="w-full rounded-lg border border-border bg-surface-muted px-3 py-3 text-sm outline-none focus:border-primary"
                   />
@@ -200,11 +202,11 @@ export default function ForgotPasswordPage() {
               type="submit"
               isLoading={loading}
               loadingText={
-                step === 1 ? "Sending OTP..." : "Resetting password..."
+                step === 1 ? t.auth.sendingOtp : t.auth.resettingPassword
               }
               className="w-full rounded-lg bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-60"
             >
-              {step === 1 ? "Send OTP" : "Reset Password"}
+              {step === 1 ? t.auth.sendOtp : t.auth.resetPasswordTitle}
             </LoadingButton>
           </form>
 
@@ -218,17 +220,17 @@ export default function ForgotPasswordPage() {
               }}
               className="mt-4 w-full text-center text-xs font-medium text-primary"
             >
-              Change email address
+              {t.auth.changeEmail}
             </button>
           )}
 
           <p className="mt-6 text-center text-sm text-text-secondary">
-            Remember your password?{" "}
+            {t.auth.rememberPassword}{" "}
             <Link
               href="/login"
               className="font-semibold text-primary hover:underline"
             >
-              Sign in
+              {t.auth.login}
             </Link>
           </p>
         </section>

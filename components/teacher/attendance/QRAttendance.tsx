@@ -9,6 +9,7 @@ import {
 import { AlertCircle, Check, SwitchCamera } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 interface QRAttendanceProps {
   batchId: number;
@@ -100,6 +101,7 @@ function getQRError(error: unknown): QRErrorInfo {
 }
 
 export default function QRAttendance({ batchId }: QRAttendanceProps) {
+  const { t } = useLanguage();
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const processingRef = useRef(false);
   const lastScannedRef = useRef<string>("");
@@ -289,9 +291,11 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold text-text">QR Scanner</h2>
+          <h2 className="text-lg font-bold text-text">
+            {t.attendancePage.qrScannerTitle}
+          </h2>
           <p className="mt-0.5 text-sm text-text-muted">
-            Batch {batchId} Attendance
+            {t.common.batch} {batchId} {t.attendancePage.qrBatchAttendance}
           </p>
         </div>
 
@@ -307,10 +311,10 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
           />
           <span className="text-xs font-medium text-primary">
             {isProcessing
-              ? "Processing"
+              ? t.attendancePage.statusProcessing
               : isScanning
-                ? "Active"
-                : "Starting"}
+                ? t.attendancePage.statusActive
+                : t.attendancePage.statusStarting}
           </span>
         </div>
       </div>
@@ -335,7 +339,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-green-800">
-                    Attendance Marked
+                    {t.attendancePage.attendanceMarkedTitle}
                   </h3>
                   <p className="text-xs text-green-700">
                     {notification.studentName}

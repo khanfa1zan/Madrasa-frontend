@@ -53,6 +53,12 @@ const authSlice = createSlice({
     setInitialized: (state) => {
       state.isInitialized = true;
     },
+
+    updateUserProfileName: (state, action: PayloadAction<string>) => {
+      if (state.user) {
+        state.user.fullName = action.payload;
+      }
+    },
   },
 
   extraReducers: (builder) => {
@@ -131,7 +137,11 @@ const authSlice = createSlice({
   },
 });
 
-export const { setCredentials, clearCredentials, setInitialized } =
-  authSlice.actions;
+export const {
+  setCredentials,
+  clearCredentials,
+  setInitialized,
+  updateUserProfileName,
+} = authSlice.actions;
 
 export default authSlice.reducer;

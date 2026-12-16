@@ -3,6 +3,7 @@
 import { useState } from "react";
 import LoadingButton from "@/components/ui/LoadingButton";
 import Spinner from "@/components/ui/Spinner";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 export interface AddStudentData {
   fullName: string;
@@ -28,6 +29,7 @@ export default function AddStudentModal({
   onClose,
   onSubmit,
 }: AddStudentModalProps) {
+  const { t } = useLanguage();
   const [fullName, setFullName] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
@@ -125,9 +127,11 @@ export default function AddStudentModal({
         {/* Header */}
         <div className="flex items-start justify-between bg-primary px-5 py-4 text-white">
           <div>
-            <h2 className="text-lg font-semibold">Add New Student</h2>
+            <h2 className="text-lg font-semibold">
+              {t.studentsPage.addModalTitle}
+            </h2>
             <p className="mt-1 text-xs text-primary-light">
-              Enter student details
+              {t.studentsPage.addModalSubtitle}
             </p>
           </div>
 
@@ -136,7 +140,7 @@ export default function AddStudentModal({
             disabled={isSubmitting}
             onClick={onClose}
             className="rounded-full px-2 py-1 text-xl hover:bg-white/10 disabled:opacity-50"
-            aria-label="Close dialog"
+            aria-label={t.common.close}
           >
             ×
           </button>
@@ -147,7 +151,7 @@ export default function AddStudentModal({
           {/* Student Photo */}
           <div>
             <label className="mb-2 block text-sm font-semibold">
-              Student Photo *
+              {t.studentsPage.studentPhotoRequired}
             </label>
 
             <label className="flex cursor-pointer items-center gap-4 rounded-xl bg-surface-muted p-4">
@@ -165,10 +169,10 @@ export default function AddStudentModal({
 
               <div>
                 <p className="text-sm font-semibold text-primary">
-                  Upload Student Photo
+                  {t.studentsPage.uploadStudentPhoto}
                 </p>
                 <p className="mt-1 text-xs text-text-muted">
-                  JPG or PNG · Maximum 5MB
+                  {t.studentsPage.photoHint}
                 </p>
               </div>
 
@@ -184,14 +188,16 @@ export default function AddStudentModal({
           {/* Aadhaar Documents */}
           <div>
             <label className="mb-2 block text-sm font-semibold">
-              Aadhaar Card *
+              {t.studentsPage.aadhaarRequired}
             </label>
 
             <div className="grid grid-cols-2 gap-3">
               <label className="cursor-pointer rounded-xl bg-surface-muted p-4 text-center">
-                <p className="text-sm font-semibold text-primary">Front Side</p>
+                <p className="text-sm font-semibold text-primary">
+                  {t.studentsPage.frontSide}
+                </p>
                 <p className="mt-2 truncate text-xs text-text-muted">
-                  {aadhaarFront?.name || "Choose file"}
+                  {aadhaarFront?.name || t.studentsPage.chooseFile}
                 </p>
                 <input
                   type="file"
@@ -204,9 +210,11 @@ export default function AddStudentModal({
               </label>
 
               <label className="cursor-pointer rounded-xl bg-surface-muted p-4 text-center">
-                <p className="text-sm font-semibold text-primary">Back Side</p>
+                <p className="text-sm font-semibold text-primary">
+                  {t.studentsPage.backSide}
+                </p>
                 <p className="mt-2 truncate text-xs text-text-muted">
-                  {aadhaarBack?.name || "Choose file"}
+                  {aadhaarBack?.name || t.studentsPage.chooseFile}
                 </p>
                 <input
                   type="file"
@@ -220,27 +228,29 @@ export default function AddStudentModal({
             </div>
 
             <p className="mt-2 text-xs text-text-muted">
-              JPG, PNG or PDF · Maximum 10MB per file
+              {t.studentsPage.aadhaarHint}
             </p>
           </div>
 
           {/* Full Name */}
           <div>
             <label className="mb-2 block text-sm font-semibold">
-              Full Name *
+              {t.studentsPage.fullNameRequired}
             </label>
             <input
               required
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
-              placeholder="Enter full name"
+              placeholder={t.studentsPage.enterFullName}
               className="w-full rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 
           {/* Gender */}
           <div>
-            <label className="mb-2 block text-sm font-semibold">Gender *</label>
+            <label className="mb-2 block text-sm font-semibold">
+              {t.studentsPage.genderRequired}
+            </label>
             <select
               value={gender}
               onChange={(event) =>
@@ -248,22 +258,22 @@ export default function AddStudentModal({
               }
               className="w-full rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             >
-              <option value="BOY">Boy</option>
-              <option value="GIRL">Girl</option>
+              <option value="BOY">{t.common.boy}</option>
+              <option value="GIRL">{t.common.girl}</option>
             </select>
           </div>
 
           {/* Address */}
           <div>
             <label className="mb-2 block text-sm font-semibold">
-              Address *
+              {t.studentsPage.addressRequired}
             </label>
             <textarea
               required
               rows={2}
               value={address}
               onChange={(event) => setAddress(event.target.value)}
-              placeholder="Enter complete address"
+              placeholder={t.studentsPage.enterCompleteAddress}
               className="w-full resize-none rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
@@ -271,10 +281,13 @@ export default function AddStudentModal({
           {/* Parent Phone */}
           <div>
             <label className="mb-2 block text-sm font-semibold">
-              Parent WhatsApp / Contact *
+              {t.studentsPage.parentWhatsappRequired}
             </label>
 
-            <div className="flex overflow-hidden rounded-xl bg-surface-muted">
+            <div
+              dir="ltr"
+              className="flex overflow-hidden rounded-xl bg-surface-muted"
+            >
               <span className="flex items-center bg-border px-4 text-sm font-semibold">
                 +91
               </span>
@@ -319,21 +332,21 @@ export default function AddStudentModal({
               onClick={onClose}
               className="rounded-xl bg-surface-muted py-3 text-sm font-semibold disabled:opacity-50"
             >
-              Cancel
+              {t.common.cancel}
             </button>
 
             <LoadingButton
               type="submit"
               isLoading={isSubmitting}
-              loadingText={progressLabel || "Uploading..."}
+              loadingText={progressLabel || t.common.saving}
               className="rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Save Student
+              {t.studentsPage.saveStudent}
             </LoadingButton>
           </div>
 
           <p className="text-center text-xs text-text-muted">
-            Student records are securely preserved in Madrasa-e-Taiba.
+            {t.studentsPage.recordsPreservedNote}
           </p>
         </form>
       </div>

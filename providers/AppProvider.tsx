@@ -2,6 +2,7 @@
 
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import StoreProvider from "@/providers/StoreProvider";
+import { LanguageProvider } from "@/providers/LanguageProvider";
 
 export default function AppProviders({
   children,
@@ -9,8 +10,12 @@ export default function AppProviders({
   children: React.ReactNode;
 }) {
   return (
-    <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!}>
-      <StoreProvider>{children}</StoreProvider>
-    </GoogleOAuthProvider>
+    <LanguageProvider>
+      <GoogleOAuthProvider
+        clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!}
+      >
+        <StoreProvider>{children}</StoreProvider>
+      </GoogleOAuthProvider>
+    </LanguageProvider>
   );
 }

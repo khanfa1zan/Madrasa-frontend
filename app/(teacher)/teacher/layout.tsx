@@ -41,7 +41,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
 
   return (
     <>
-      <TeacherHeader teacherName="Teacher" />
+      <TeacherHeader teacherName={user.fullName} />
 
       <main className="fix min-h-screen pb-20 pt-5">{children}</main>
 

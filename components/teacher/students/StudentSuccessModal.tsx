@@ -3,6 +3,7 @@
 
 import type { Student } from "@/components/teacher/students/StudentScreen";
 import StudentPhotoAvatar from "@/components/teacher/students/StudentPhotoAvatar";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 interface StudentSuccessModalProps {
   student: Student;
@@ -13,6 +14,8 @@ export default function StudentSuccessModal({
   student,
   onClose,
 }: StudentSuccessModalProps) {
+  const { t } = useLanguage();
+
   return (
     <>
       <div className="fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm" />
@@ -25,11 +28,11 @@ export default function StudentSuccessModal({
             </div>
 
             <h2 className="mt-4 text-lg font-bold text-primary">
-              Student Added Successfully!
+              {t.studentsPage.addedSuccessTitle}
             </h2>
 
             <p className="mt-2 text-sm text-text-muted">
-              {student.fullName} has been added to the student list.
+              {student.fullName} {t.studentsPage.addedSuccessDesc}
             </p>
           </div>
 
@@ -44,30 +47,42 @@ export default function StudentSuccessModal({
               <div>
                 <p className="font-semibold">{student.fullName}</p>
                 <p className="text-xs text-text-muted">
-                  New Admission
+                  {t.studentsPage.newAdmission}
                 </p>
               </div>
             </div>
 
             <div className="space-y-3 border-t border-border pt-3 text-sm">
               <div className="flex justify-between gap-3">
-                <span className="text-text-muted">Roll Number</span>
+                <span className="text-text-muted">
+                  {t.common.rollShort}
+                </span>
                 <span className="font-semibold">{student.rollNumber}</span>
               </div>
 
               <div className="flex justify-between gap-3">
-                <span className="text-text-muted">Guardian Phone</span>
-                <span className="font-semibold">{student.parentWhatsApp}</span>
+                <span className="text-text-muted">
+                  {t.studentsPage.guardianPhone}
+                </span>
+                <span dir="ltr" className="font-semibold">
+                  {student.parentWhatsApp}
+                </span>
               </div>
 
               <div className="flex justify-between gap-3">
-                <span className="text-text-muted">Gender</span>
-                <span className="font-semibold">{student.gender}</span>
+                <span className="text-text-muted">
+                  {t.studentsPage.gender}
+                </span>
+                <span className="font-semibold">
+                  {student.gender === "BOY" ? t.common.boy : t.common.girl}
+                </span>
               </div>
 
               <div className="flex justify-between gap-3">
-                <span className="text-text-muted">Address</span>
-                <span className="max-w-[60%] text-right font-semibold">
+                <span className="text-text-muted">
+                  {t.studentsPage.addressLabel}
+                </span>
+                <span className="max-w-[60%] text-end font-semibold">
                   {student.address}
                 </span>
               </div>
@@ -79,7 +94,7 @@ export default function StudentSuccessModal({
             onClick={onClose}
             className="w-full rounded-xl bg-primary py-3 text-sm font-semibold text-white transition hover:bg-primary-dark"
           >
-            Done / View All Students →
+            {t.studentsPage.doneViewAll}
           </button>
         </div>
       </div>

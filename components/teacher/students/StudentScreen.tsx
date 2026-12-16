@@ -14,6 +14,7 @@ import StudentSuccessModal from "@/components/teacher/students/StudentSuccessMod
 import StudentRemovedToast from "@/components/teacher/students/StudentRemovedToast";
 import { useSearchParams, useRouter } from "next/navigation";
 import StudentUpdatedToast from "@/components/teacher/students/StudentUpdatedToast";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 export interface Student {
   id: number;
@@ -61,6 +62,7 @@ interface PendingStudentUpload {
 }
 
 export default function StudentScreen() {
+  const { t } = useLanguage();
   const pendingStudentRef = useRef<PendingStudentUpload | null>(null);
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -439,9 +441,9 @@ export default function StudentScreen() {
   return (
     <section className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold">All Students</h1>
+        <h1 className="text-2xl font-semibold">{t.studentsPage.title}</h1>
         <p className="mt-1 text-sm text-text-muted">
-          View and manage students in your assigned batch.
+          {t.studentsPage.teacherSubtitle}
         </p>
       </div>
 
@@ -449,7 +451,7 @@ export default function StudentScreen() {
       {!loadingBatches && batches.length > 0 && (
         <div className="space-y-2">
           <label htmlFor="student-batch" className="text-sm font-medium">
-            Select Batch
+            {t.common.selectBatch}
           </label>
 
           <select
@@ -475,17 +477,19 @@ export default function StudentScreen() {
         <div
           role="status"
           aria-busy="true"
-          aria-label="Loading batches..."
+          aria-label={t.common.loading}
           className="space-y-2"
         >
-          <span className="sr-only">Loading batches...</span>
+          <span className="sr-only">{t.common.loading}</span>
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-12 w-full rounded-xl" />
         </div>
       )}
 
       {!loadingBatches && batches.length === 0 && !error && (
-        <p className="text-sm text-text-muted">No assigned batches found.</p>
+        <p className="text-sm text-text-muted">
+          {t.common.noAssignedBatchesFound}
+        </p>
       )}
 
       {error && <p className="text-sm text-red-500">{error}</p>}
@@ -496,6 +500,7 @@ export default function StudentScreen() {
         selectedBatchId !== null && (
           <LoadingReveal>
             <StudentList
+              displayMode="teacher"
               students={filteredStudents}
               search={search}
               onSearchChange={setSearch}

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/providers/LanguageProvider";
+
 interface StudentUpdatedToastProps {
   studentName: string;
 }
@@ -7,6 +9,8 @@ interface StudentUpdatedToastProps {
 export default function StudentUpdatedToast({
   studentName,
 }: StudentUpdatedToastProps) {
+  const { t } = useLanguage();
+
   return (
     <div
       role="status"
@@ -20,7 +24,7 @@ export default function StudentUpdatedToast({
 
         <div className="min-w-0">
           <p className="text-sm font-semibold">
-            Student details updated successfully
+            {t.studentsPage.updatedToastTitle}
           </p>
           <p className="mt-1 text-xs text-text-muted">{studentName}</p>
         </div>

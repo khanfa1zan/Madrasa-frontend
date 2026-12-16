@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, Pencil, Search, Trash2, Users } from "lucide-react";
+import { Pencil, Search, Trash2, Users } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import type { Student } from "@/components/teacher/students/StudentScreen";
 import DeleteStudentModal from "@/components/teacher/students/DeleteStudentModal";
 import AddStudentModal, {
   type AddStudentData,
 } from "@/components/teacher/students/AddStudentModal";
 import EditStudentModal from "@/components/teacher/students/EditStudentModal";
-import StudentInfoModal from "@/components/teacher/students/StudentInfoModal";
+import StudentPhotoAvatar from "@/components/teacher/students/StudentPhotoAvatar";
 import StudentQRModal from "@/components/teacher/students/StudentQRModal";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 interface StudentListProps {
   students: Student[];
@@ -21,6 +23,7 @@ interface StudentListProps {
   ) => Promise<void>;
   onEditStudent: (student: Student) => Promise<void>;
   onDeleteStudent: (studentId: number) => Promise<void>;
+  displayMode?: "teacher" | "superAdmin";
 }
 
 export default function StudentList({
@@ -30,13 +33,16 @@ export default function StudentList({
   onAddStudent,
   onEditStudent,
   onDeleteStudent,
+  displayMode = "teacher",
 }: StudentListProps) {
+  const { t } = useLanguage();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [viewingStudent, setViewingStudent] = useState<Student | null>(null);
   const [qrStudent, setQrStudent] = useState<Student | null>(null);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [deletingStudent, setDeletingStudent] = useState<Student | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const isSuperAdmin = displayMode === "superAdmin";
 
   async function handleAddStudent(
     data: AddStudentData,
@@ -45,6 +51,7 @@ export default function StudentList({
     await onAddStudent(data, onProgress);
     setIsAddModalOpen(false);
   }
+
   async function handleDeleteStudent(studentId: number) {
     try {
       setDeleting(true);
@@ -54,6 +61,7 @@ export default function StudentList({
       setDeleting(false);
     }
   }
+
   return (
     <div className="space-y-4">
       {/* Batch Overview */}
@@ -65,9 +73,11 @@ export default function StudentList({
             </div>
 
             <div className="min-w-0">
-              <h2 className="text-base font-semibold">Selected Batch</h2>
+              <h2 className="text-base font-semibold">
+                {t.studentsPage.selectedBatch}
+              </h2>
               <p className="mt-1 text-xs text-text-muted">
-                {students.length} Students
+                {students.length} {t.common.students}
               </p>
             </div>
           </div>
@@ -77,28 +87,30 @@ export default function StudentList({
             onClick={() => setIsAddModalOpen(true)}
             className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white transition hover:bg-primary-dark"
           >
-            + Add Student
+            {t.studentsPage.addStudent}
           </button>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2">
           <div className="rounded-lg bg-surface-muted p-3">
-            <p className="text-xs text-text-muted">Students Found</p>
+            <p className="text-xs text-text-muted">
+              {t.studentsPage.studentsFound}
+            </p>
             <p className="mt-1 text-lg font-semibold text-primary">
               {students.length}
             </p>
           </div>
 
           <div className="rounded-lg bg-surface-muted p-3">
-            <p className="text-xs text-text-muted">Gender</p>
+            <p className="text-xs text-text-muted">{t.studentsPage.gender}</p>
             <p className="mt-1 text-sm font-semibold">
               {students.filter((student) => student.gender === "BOY").length}{" "}
-              Boys
+              {t.common.boys}
               {" · "}
               {
                 students.filter((student) => student.gender === "GIRL").length
               }{" "}
-              Girls
+              {t.common.girls}
             </p>
           </div>
         </div>
@@ -108,46 +120,55 @@ export default function StudentList({
       <div className="relative">
         <Search
           size={16}
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted"
+          className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-text-muted"
         />
 
         <input
           type="search"
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Search by name, roll no, or address..."
-          className="w-full rounded-lg border border-border bg-surface py-3 pl-10 pr-4 text-sm outline-none transition focus:border-primary"
+          placeholder={t.studentsPage.searchPlaceholder}
+          className="w-full rounded-lg border border-border bg-surface py-3 pe-4 ps-10 text-sm outline-none transition focus:border-primary"
         />
       </div>
 
       <div className="flex items-center justify-between px-1">
         <p className="text-xs text-text-muted">
-          Showing {students.length} students
+          {t.studentsPage.showingPrefix} {students.length} {t.common.students}
         </p>
-        <p className="text-xs text-text-muted">
-          Scroll horizontally to view all columns
-        </p>
+        <p className="text-xs text-text-muted">{t.studentsPage.scrollHint}</p>
       </div>
 
       {/* Student Table */}
       <div className="overflow-hidden rounded-xl bg-surface shadow-sm">
         {students.length === 0 ? (
           <div className="px-4 py-12 text-center">
-            <p className="text-sm font-medium">No students found</p>
+            <p className="text-sm font-medium">
+              {t.studentsPage.noStudentsFound}
+            </p>
             <p className="mt-1 text-xs text-text-muted">
-              Try searching with another name or roll number.
+              {t.studentsPage.noStudentsHint}
             </p>
           </div>
         ) : (
           <div className="w-full overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left">
+            <table className="w-full min-w-[680px] text-start">
               <thead className="bg-surface-muted">
                 <tr className="text-xs uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-3 text-center">#</th>
-                  <th className="px-3 py-3">Student Name</th>
-                  <th className="px-3 py-3">Address</th>
-                  <th className="px-3 py-3">Phone</th>
-                  <th className="px-4 py-3 text-center">Action</th>
+                  <th className="px-4 py-3 text-center">
+                    {t.studentsPage.colIndex}
+                  </th>
+                  <th className="px-3 py-3">{t.studentsPage.colStudentName}</th>
+                  <th className="px-3 py-3">{t.studentsPage.colAddress}</th>
+                  <th className="px-3 py-3">{t.studentsPage.colPhone}</th>
+                  {isSuperAdmin && (
+                    <th className="px-3 py-3 text-center">
+                      {t.studentsPage.colQrCode}
+                    </th>
+                  )}
+                  <th className="px-4 py-3 text-center">
+                    {t.studentsPage.colAction}
+                  </th>
                 </tr>
               </thead>
 
@@ -155,6 +176,7 @@ export default function StudentList({
                 {students.map((student, index) => {
                   const initials = student.fullName
                     .split(" ")
+                    .filter(Boolean)
                     .map((part) => part[0])
                     .join("")
                     .slice(0, 2)
@@ -170,51 +192,73 @@ export default function StudentList({
                       </td>
 
                       <td className="px-3 py-4">
-                        <button
-                          type="button"
-                          onClick={() => setViewingStudent(student)}
-                          className="flex items-center gap-2.5 text-left transition hover:opacity-80"
-                        >
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary">
-                            {initials}
-                          </div>
+                        <div className="flex items-center gap-2.5">
+                          {isSuperAdmin ? (
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary">
+                              {initials}
+                            </div>
+                          ) : (
+                            <StudentPhotoAvatar
+                              studentId={student.id}
+                              fullName={student.fullName}
+                              size="sm"
+                              className="border border-border"
+                            />
+                          )}
 
                           <div>
                             <p className="text-sm font-semibold text-text-primary">
                               {student.fullName}
                             </p>
                             <p className="mt-0.5 text-xs text-text-muted">
-                              Roll #{student.rollNumber}
+                              {t.common.rollShort} {student.rollNumber}
                             </p>
                           </div>
-                        </button>
+                        </div>
                       </td>
 
                       <td className="px-3 py-4 text-sm text-text-secondary">
                         {student.address}
                       </td>
 
-                      <td className="px-3 py-4 text-sm whitespace-nowrap">
+                      <td
+                        dir="ltr"
+                        className="px-3 py-4 text-start text-sm whitespace-nowrap"
+                      >
                         {student.parentWhatsApp}
                       </td>
+
+                      {isSuperAdmin && (
+                        <td className="px-3 py-3 text-center">
+                          {student.qrToken ? (
+                            <button
+                              type="button"
+                              onClick={() => setQrStudent(student)}
+                              title={t.studentsPage.viewQrTitle}
+                              aria-label={`${t.studentsPage.viewQrTitle}: ${student.fullName}`}
+                              className="inline-flex items-center justify-center rounded-lg border border-border bg-white p-1.5 shadow-xs transition hover:border-primary"
+                            >
+                              <QRCodeSVG
+                                value={student.qrToken}
+                                size={56}
+                                level="M"
+                              />
+                            </button>
+                          ) : (
+                            <span className="text-xs text-text-muted">
+                              {t.studentsPage.qrUnavailable}
+                            </span>
+                          )}
+                        </td>
+                      )}
 
                       <td className="px-4 py-4">
                         <div className="flex items-center justify-center gap-2">
                           <button
                             type="button"
-                            onClick={() => setViewingStudent(student)}
-                            title="View student details"
-                            aria-label={`View details for ${student.fullName}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-muted text-text-secondary transition hover:bg-primary-light hover:text-primary"
-                          >
-                            <Eye size={15} />
-                          </button>
-
-                          <button
-                            type="button"
                             onClick={() => setEditingStudent(student)}
-                            title="Edit student"
-                            aria-label={`Edit ${student.fullName}`}
+                            title={t.studentsPage.editStudentTitle}
+                            aria-label={`${t.studentsPage.editStudentTitle}: ${student.fullName}`}
                             className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-light text-primary transition hover:opacity-85"
                           >
                             <Pencil size={14} />
@@ -223,8 +267,8 @@ export default function StudentList({
                           <button
                             type="button"
                             onClick={() => setDeletingStudent(student)}
-                            title="Delete student"
-                            aria-label={`Delete ${student.fullName}`}
+                            title={t.studentsPage.deleteStudentTitle}
+                            aria-label={`${t.studentsPage.deleteStudentTitle}: ${student.fullName}`}
                             className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 text-red-600 transition hover:bg-red-200"
                           >
                             <Trash2 size={14} />
@@ -239,6 +283,7 @@ export default function StudentList({
           </div>
         )}
       </div>
+
       <AddStudentModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
@@ -252,12 +297,6 @@ export default function StudentList({
           await onEditStudent(updatedStudent);
           setEditingStudent(null);
         }}
-      />
-      <StudentInfoModal
-        student={viewingStudent}
-        onClose={() => setViewingStudent(null)}
-        onEdit={(student) => setEditingStudent(student)}
-        onViewQR={(student) => setQrStudent(student)}
       />
 
       {qrStudent && (

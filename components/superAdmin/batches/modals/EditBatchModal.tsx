@@ -6,6 +6,7 @@ import { apiRequest } from "@/lib/api/api-client";
 import LoadingButton from "@/components/ui/LoadingButton";
 import { ListSkeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/providers/ToastProvider";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 interface BatchTeacher {
   id: number;
@@ -33,6 +34,7 @@ export default function EditBatchModal({
   onClose,
   onUpdated,
 }: EditBatchModalProps) {
+  const { t } = useLanguage();
   const { showToast } = useToast();
   const [form, setForm] = useState({
     batchName: batch.batchName,
@@ -79,12 +81,12 @@ export default function EditBatchModal({
     setError("");
 
     if (selectedTeacherIds.length === 0) {
-      setError("Select at least one teacher.");
+      setError(t.batchesPage.selectAtLeastOneTeacher);
       return;
     }
 
     if (form.startTime >= form.endTime) {
-      setError("End time must be after start time.");
+      setError(t.batchesPage.endAfterStart);
       return;
     }
 
@@ -127,14 +129,16 @@ export default function EditBatchModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-surface p-5 shadow-xl">
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-text-primary">Edit Batch</h2>
+          <h2 className="text-lg font-bold text-text-primary">
+            {t.batchesPage.editBatchModalTitle}
+          </h2>
 
           <button
             type="button"
             disabled={saving}
             onClick={onClose}
             className="text-xl text-text-muted disabled:opacity-50"
-            aria-label="Close modal"
+            aria-label={t.common.close}
           >
             ×
           </button>
@@ -143,7 +147,7 @@ export default function EditBatchModal({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-text-primary">
-              Batch Name
+              {t.batchesPage.batchName}
             </label>
             <input
               required
@@ -158,7 +162,7 @@ export default function EditBatchModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-text-primary">
-                Start Time
+                {t.batchesPage.startTime}
               </label>
               <input
                 required
@@ -173,7 +177,7 @@ export default function EditBatchModal({
 
             <div>
               <label className="mb-1.5 block text-sm font-medium text-text-primary">
-                End Time
+                {t.batchesPage.endTime}
               </label>
               <input
                 required
@@ -189,18 +193,18 @@ export default function EditBatchModal({
 
           <div>
             <label className="mb-2 block text-sm font-medium text-text-primary">
-              Assign Teachers
+              {t.batchesPage.assignTeachers}
             </label>
 
             {teacherLoading ? (
               <ListSkeleton
                 count={3}
                 variant="checkbox"
-                label="Loading teachers..."
+                label={t.common.loading}
               />
             ) : teachers.length === 0 ? (
               <p className="rounded-lg bg-background p-3 text-sm text-text-muted">
-                No active teachers available.
+                {t.batchesPage.noActiveTeachers}
               </p>
             ) : (
               <div className="max-h-40 space-y-2 overflow-y-auto rounded-xl border border-border p-3">
@@ -235,17 +239,17 @@ export default function EditBatchModal({
               onClick={onClose}
               className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-text-primary disabled:opacity-50"
             >
-              Cancel
+              {t.common.cancel}
             </button>
 
             <LoadingButton
               type="submit"
               isLoading={saving}
-              loadingText="Updating..."
+              loadingText={t.common.updating}
               disabled={teacherLoading || teachers.length === 0}
               className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-semibold text-white disabled:opacity-50"
             >
-              Save Changes
+              {t.common.saveChanges}
             </LoadingButton>
           </div>
         </form>

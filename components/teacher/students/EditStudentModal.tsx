@@ -4,6 +4,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import LoadingButton from "@/components/ui/LoadingButton";
 import type { Student } from "@/components/teacher/students/StudentScreen";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 interface EditStudentModalProps {
   student: Student | null;
@@ -35,6 +36,7 @@ function EditStudentForm({
   onClose: () => void;
   onSave: (updatedStudent: Student) => Promise<void>;
 }) {
+  const { t } = useLanguage();
   const [fullName, setFullName] = useState(student.fullName);
   const [address, setAddress] = useState(student.address);
   const [phone, setPhone] = useState(() =>
@@ -90,9 +92,11 @@ function EditStudentForm({
       >
         <div className="flex items-center justify-between bg-primary px-5 py-4 text-white">
           <div>
-            <h2 className="text-lg font-semibold">Edit Student Details</h2>
+            <h2 className="text-lg font-semibold">
+              {t.studentsPage.editModalTitle}
+            </h2>
             <p className="mt-1 text-xs text-primary-light">
-              Update student information
+              {t.studentsPage.editModalSubtitle}
             </p>
           </div>
 
@@ -100,7 +104,7 @@ function EditStudentForm({
             type="button"
             onClick={onClose}
             disabled={saving}
-            aria-label="Close dialog"
+            aria-label={t.common.close}
             className="rounded-full p-1 transition hover:bg-white/10 disabled:opacity-50"
           >
             <X size={20} />
@@ -113,7 +117,7 @@ function EditStudentForm({
         >
           <div>
             <label className="mb-2 block text-sm font-semibold">
-              Full Name
+              {t.studentsPage.fullNameLabel}
             </label>
             <input
               required
@@ -124,7 +128,9 @@ function EditStudentForm({
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-semibold">Gender</label>
+            <label className="mb-2 block text-sm font-semibold">
+              {t.studentsPage.genderLabel}
+            </label>
             <select
               value={gender}
               onChange={(event) =>
@@ -132,13 +138,15 @@ function EditStudentForm({
               }
               className="w-full rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             >
-              <option value="BOY">Boy</option>
-              <option value="GIRL">Girl</option>
+              <option value="BOY">{t.common.boy}</option>
+              <option value="GIRL">{t.common.girl}</option>
             </select>
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-semibold">Address</label>
+            <label className="mb-2 block text-sm font-semibold">
+              {t.studentsPage.addressLabel}
+            </label>
             <textarea
               required
               rows={3}
@@ -150,9 +158,12 @@ function EditStudentForm({
 
           <div>
             <label className="mb-2 block text-sm font-semibold">
-              Parent WhatsApp / Contact
+              {t.studentsPage.parentWhatsappLabel}
             </label>
-            <div className="flex overflow-hidden rounded-xl bg-surface-muted">
+            <div
+              dir="ltr"
+              className="flex overflow-hidden rounded-xl bg-surface-muted"
+            >
               <span className="bg-border px-4 py-3 text-sm font-semibold">
                 +91
               </span>
@@ -179,16 +190,16 @@ function EditStudentForm({
               disabled={saving}
               className="rounded-xl bg-surface-muted py-3 text-sm font-semibold disabled:opacity-50"
             >
-              Cancel
+              {t.common.cancel}
             </button>
 
             <LoadingButton
               type="submit"
               isLoading={saving}
-              loadingText="Updating..."
+              loadingText={t.common.updating}
               className="rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Save Changes
+              {t.common.saveChanges}
             </LoadingButton>
           </div>
         </form>

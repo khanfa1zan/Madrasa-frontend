@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Trash2, X } from "lucide-react";
 import LoadingButton from "@/components/ui/LoadingButton";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 interface DeleteBatchModalProps {
   batch: { id: number; batchName: string } | null;
@@ -16,6 +17,7 @@ export default function DeleteBatchModal({
   onClose,
   onConfirm,
 }: DeleteBatchModalProps) {
+  const { t } = useLanguage();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
@@ -71,16 +73,15 @@ export default function DeleteBatchModal({
           id="delete-batch-title"
           className="mt-4 text-lg font-bold text-text-primary"
         >
-          Delete Batch?
+          {t.batchesPage.deleteBatchTitle}
         </h2>
 
         <p className="mt-2 text-sm leading-relaxed text-text-muted">
-          Are you sure you want to delete{" "}
+          {t.batchesPage.deleteBatchConfirmPrefix}{" "}
           <span className="font-semibold text-text-primary">
             {batch.batchName}
           </span>
-          ? It will be removed from active batch lists while preserving
-          associated student, attendance, and fee records.
+          {t.batchesPage.deleteBatchConfirmSuffix}
         </p>
 
         {error && (
@@ -96,17 +97,17 @@ export default function DeleteBatchModal({
             disabled={deleting}
             className="rounded-xl border border-border py-2.5 text-sm font-semibold text-text-primary transition hover:bg-surface-muted disabled:opacity-50"
           >
-            Cancel
+            {t.common.cancel}
           </button>
 
           <LoadingButton
             type="button"
             onClick={handleConfirm}
             isLoading={deleting}
-            loadingText="Deleting..."
+            loadingText={t.common.deleting}
             className="rounded-xl bg-red-600 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
           >
-            Delete
+            {t.common.delete}
           </LoadingButton>
         </div>
       </div>
