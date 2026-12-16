@@ -99,41 +99,112 @@ function getQRError(error: unknown): QRErrorInfo {
   };
 }
 
+function findBackCameraIndex(
+  devices: Array<{ id: string; label: string }>,
+): number {
+  return devices.findIndex(
+    (device) =>
+      /back|rear|environment|world/i.test(device.label) &&
+      !/front|user|selfie/i.test(device.label),
+  );
+}
+
+type CameraTarget =
+  | { mode: "auto-back" }
+  | { mode: "device"; deviceId: string };
+
 export default function QRAttendance({ batchId }: QRAttendanceProps) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const processingRef = useRef(false);
   const lastScannedRef = useRef<string>("");
-  const notificationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const notificationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const cooldownTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [cameras, setCameras] = useState<string[]>([]);
   const [currentCameraIndex, setCurrentCameraIndex] = useState(0);
+  const [cameraTarget, setCameraTarget] = useState<CameraTarget>({
+    mode: "auto-back",
+  });
   const [isScanning, setIsScanning] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [notification, setNotification] = useState<NotificationData | null>(
     null,
   );
   const [scanStatus, setScanStatus] = useState("Initializing camera...");
 
-  // Initialize camera list
+  // Initialize and manage scanner, defaulting to the rear/back camera.
   useEffect(() => {
-    Html5Qrcode.getCameras()
-      .then((devices) => {
-        if (devices && devices.length > 0) {
-          const cameraIds = devices.map((device) => device.id);
-          setCameras(cameraIds);
-        }
-      })
-      .catch((err) => {
-        console.error("Failed to get cameras:", err);
-        setScanStatus("Camera access denied");
-      });
-  }, []);
-
-  // Initialize and manage scanner
-  useEffect(() => {
-    if (cameras.length === 0) return;
-
     let scanner: Html5Qrcode | null = null;
     let cancelled = false;
+
+    const config: Html5QrcodeCameraScanConfig = {
+      fps: 20,
+      qrbox: { width: 280, height: 280 },
+      aspectRatio: 1.0,
+      disableFlip: false,
+    };
+
+    const handleDecode = async (decodedText: string) => {
+      if (processingRef.current || lastScannedRef.current === decodedText) {
+        return;
+      }
+
+      processingRef.current = true;
+      setIsProcessing(true);
+      lastScannedRef.current = decodedText;
+      setScanStatus("Processing attendance...");
+
+      if (notificationTimeoutRef.current) {
+        clearTimeout(notificationTimeoutRef.current);
+      }
+      setNotification(null);
+
+      try {
+        const response = await apiRequest<AttendanceResponse>(
+          "/api/attendance/qr",
+          {
+            method: "POST",
+            body: JSON.stringify({ batchId, qrToken: decodedText }),
+          },
+        );
+
+        if (cancelled) return;
+
+        setNotification({
+          type: "success",
+          studentName: response.studentName,
+        });
+        setScanStatus("Ready to scan next student");
+
+        notificationTimeoutRef.current = setTimeout(() => {
+          setNotification(null);
+        }, 3000);
+      } catch (error) {
+        if (cancelled) return;
+
+        console.error("QR ATTENDANCE ERROR:", error);
+        const errorInfo = getQRError(error);
+        setNotification({
+          type: "error",
+          error: errorInfo,
+        });
+        setScanStatus("Ready to scan");
+
+        notificationTimeoutRef.current = setTimeout(() => {
+          setNotification(null);
+        }, 4000);
+      } finally {
+        if (!cancelled) {
+          setIsProcessing(false);
+        }
+        cooldownTimeoutRef.current = setTimeout(() => {
+          processingRef.current = false;
+          lastScannedRef.current = "";
+        }, 500);
+      }
+    };
 
     async function initializeScanner() {
       try {
@@ -144,84 +215,93 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
 
         scannerRef.current = scanner;
 
-        const config: Html5QrcodeCameraScanConfig = {
-          fps: 20,
-          qrbox: { width: 280, height: 280 },
-          aspectRatio: 1.0,
-          disableFlip: false,
-        };
+        if (cameraTarget.mode === "device") {
+          await scanner.start(
+            cameraTarget.deviceId,
+            config,
+            handleDecode,
+            () => {},
+          );
+        } else {
+          const initialDevices = await Html5Qrcode.getCameras().catch(
+            () => [],
+          );
 
-        await scanner.start(
-          cameras[currentCameraIndex],
-          config,
-          async (decodedText) => {
-            // Duplicate scan prevention
-            if (
-              processingRef.current ||
-              lastScannedRef.current === decodedText
-            ) {
-              return;
-            }
+          if (cancelled) return;
 
-            processingRef.current = true;
-            lastScannedRef.current = decodedText;
-            setScanStatus("Processing attendance...");
+          const backIndex = findBackCameraIndex(initialDevices);
 
-            // Clear any existing notification
-            if (notificationTimeoutRef.current) {
-              clearTimeout(notificationTimeoutRef.current);
-            }
-            setNotification(null);
+          if (backIndex !== -1) {
+            setCameras(initialDevices.map((device) => device.id));
+            setCurrentCameraIndex(backIndex);
 
+            await scanner.start(
+              initialDevices[backIndex].id,
+              config,
+              handleDecode,
+              () => {},
+            );
+          } else {
             try {
-              const response = await apiRequest<AttendanceResponse>(
-                "/api/attendance/qr",
-                {
-                  method: "POST",
-                  body: JSON.stringify({ batchId, qrToken: decodedText }),
-                },
+              await scanner.start(
+                { facingMode: "environment" },
+                config,
+                handleDecode,
+                () => {},
               );
-
-              setNotification({
-                type: "success",
-                studentName: response.studentName,
-              });
-              setScanStatus("Ready to scan next student");
-
-              // Auto-dismiss success notification after 3 seconds
-              notificationTimeoutRef.current = setTimeout(() => {
-                setNotification(null);
-              }, 3000);
-            } catch (error) {
-              console.error("QR ATTENDANCE ERROR:", error);
-              const errorInfo = getQRError(error);
-              setNotification({
-                type: "error",
-                error: errorInfo,
-              });
-              setScanStatus("Ready to scan");
-
-              // Auto-dismiss error notification after 4 seconds
-              notificationTimeoutRef.current = setTimeout(() => {
-                setNotification(null);
-              }, 4000);
-            } finally {
-              // Reset processing state after a short cooldown (500ms)
-              setTimeout(() => {
-                processingRef.current = false;
-                lastScannedRef.current = "";
-              }, 500);
+            } catch (envError) {
+              if (initialDevices.length > 0) {
+                await scanner.start(
+                  initialDevices[0].id,
+                  config,
+                  handleDecode,
+                  () => {},
+                );
+              } else {
+                throw envError;
+              }
             }
-          },
-          () => {
-            // Error callback - silent
-          },
-        );
 
-        if (!cancelled) {
-          setIsScanning(true);
-          setScanStatus("Ready to scan");
+            if (cancelled) return;
+
+            const refreshedDevices = await Html5Qrcode.getCameras().catch(
+              () => initialDevices,
+            );
+
+            if (!cancelled && refreshedDevices.length > 0) {
+              const ids = refreshedDevices.map((device) => device.id);
+              setCameras(ids);
+
+              let activeId: string | undefined;
+              try {
+                activeId = scanner.getRunningTrackSettings().deviceId;
+              } catch {
+                activeId = undefined;
+              }
+
+              const activeIndex = activeId ? ids.indexOf(activeId) : -1;
+              const fallbackBackIndex = findBackCameraIndex(refreshedDevices);
+              setCurrentCameraIndex(
+                activeIndex !== -1
+                  ? activeIndex
+                  : fallbackBackIndex !== -1
+                    ? fallbackBackIndex
+                    : 0,
+              );
+            }
+          }
         }
+
+        if (cancelled) {
+          if (scanner.isScanning) {
+            await scanner.stop().catch(() => {});
+          }
+          scanner.clear();
+          return;
+        }
+
+        setIsScanning(true);
+        setScanStatus("Ready to scan");
       } catch (err) {
         console.error("Scanner initialization error:", err);
         if (!cancelled) {
@@ -230,7 +310,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
       }
     }
 
-    initializeScanner();
+    void initializeScanner();
 
     return () => {
       cancelled = true;
@@ -249,8 +329,12 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
       if (notificationTimeoutRef.current) {
         clearTimeout(notificationTimeoutRef.current);
       }
+
+      if (cooldownTimeoutRef.current) {
+        clearTimeout(cooldownTimeoutRef.current);
+      }
     };
-  }, [batchId, cameras, currentCameraIndex]);
+  }, [batchId, cameraTarget]);
 
   async function switchCamera() {
     if (cameras.length <= 1) return;
@@ -264,9 +348,12 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
 
       if (scanner.isScanning) {
         await scanner.stop();
+        scanner.clear();
       }
 
-      setCurrentCameraIndex((prev) => (prev + 1) % cameras.length);
+      const nextIndex = (currentCameraIndex + 1) % cameras.length;
+      setCurrentCameraIndex(nextIndex);
+      setCameraTarget({ mode: "device", deviceId: cameras[nextIndex] });
     } catch (err) {
       console.error("Camera switch error:", err);
       setScanStatus("Failed to switch camera");
@@ -286,7 +373,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
         <div className="flex items-center gap-2 rounded-full bg-primary-light px-3 py-1.5">
           <span
             className={`h-2 w-2 rounded-full ${
-              processingRef.current
+              isProcessing
                 ? "animate-pulse bg-amber-500"
                 : isScanning
                   ? "bg-green-600"
@@ -294,7 +381,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
             }`}
           />
           <span className="text-xs font-medium text-primary">
-            {processingRef.current
+            {isProcessing
               ? "Processing"
               : isScanning
                 ? "Active"
@@ -395,7 +482,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
         aria-live="polite"
         className="flex items-center justify-center gap-2 rounded-lg bg-surface-muted px-4 py-3"
       >
-        {processingRef.current ? (
+        {isProcessing ? (
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         ) : (
           <span

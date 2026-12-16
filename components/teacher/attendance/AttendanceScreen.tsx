@@ -29,7 +29,7 @@ export default function AttendanceScreen() {
   const user = useSelector((state: AuthState) => state.auth.user);
   const { showToast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<AttendanceTab>("MARK");
+  const [activeTab, setActiveTab] = useState<AttendanceTab>("QR");
   const [teacherMarked, setTeacherMarked] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -117,9 +117,9 @@ export default function AttendanceScreen() {
   }
 
   const tabs: { label: string; value: AttendanceTab }[] = [
+    { label: "QR Scanner", value: "QR" },
     { label: "Mark Attendance", value: "MARK" },
     { label: "View Attendance", value: "VIEW" },
-    { label: "QR Scanner", value: "QR" },
   ];
 
   return (
