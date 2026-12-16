@@ -78,6 +78,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [selectedIssues, setSelectedIssues] = useState<string[]>([]);
+
   const [formattedDate, setFormattedDate] = useState("");
   const [formattedDay, setFormattedDay] = useState("");
 
