@@ -1,6 +1,11 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { apiRequest, ApiError, refreshSession } from "@/lib/api/api-client";
 import { decodeToken } from "@/lib/auth/decode-token";
+import {
+  clearUserActivity,
+  isSessionInactiveExpired,
+  recordUserActivity,
+} from "@/lib/auth/inactivity";
 import { setAccessToken } from "@/lib/auth/token-store";
 import type { LoginResponse } from "@/types/user";
 import { clearCredentials } from "./authSlice";
@@ -52,6 +57,7 @@ export const loginUser = createAsyncThunk<
     };
 
     setAccessToken(response.accessToken);
+    recordUserActivity(true);
 
     return {
       user,
@@ -76,6 +82,15 @@ export const restoreSession = createAsyncThunk<
   { rejectValue: string }
 >("auth/restoreSession", async (_, { rejectWithValue }) => {
   try {
+    if (isSessionInactiveExpired()) {
+      await apiRequest<void>("/api/auth/logout", {
+        method: "POST",
+      }).catch(() => {});
+      setAccessToken(null);
+      clearUserActivity();
+      return rejectWithValue("Session expired due to 7 days of inactivity");
+    }
+
     const response = await refreshSession();
 
     if (!response?.accessToken) {
@@ -86,6 +101,8 @@ export const restoreSession = createAsyncThunk<
       ...decodeToken(response.accessToken),
       fullName: response.name,
     };
+
+    recordUserActivity(true);
 
     return {
       user,
@@ -106,6 +123,7 @@ export const logoutUser = createAsyncThunk(
       });
     } finally {
       setAccessToken(null);
+      clearUserActivity();
       dispatch(clearCredentials());
     }
   },
@@ -128,6 +146,7 @@ export const loginWithGoogle = createAsyncThunk<
     };
 
     setAccessToken(response.accessToken);
+    recordUserActivity(true);
 
     return {
       user,

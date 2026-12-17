@@ -444,17 +444,19 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
         </div>
 
         <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-          <table className="w-full min-w-[560px] text-start">
+          <table className="w-full min-w-[390px] text-start sm:min-w-full">
             <thead className="bg-[#F0FAF5]">
               <tr className="text-xs font-bold">
-                <th className="px-3 py-5">{t.attendancePage.colName}</th>
-                <th className="px-2 py-5 text-center text-primary">
+                <th className="sticky start-0 z-10 w-[145px] min-w-[145px] max-w-[165px] border-e border-border bg-[#F0FAF5] px-3 py-5 sm:w-auto sm:max-w-none">
+                  {t.attendancePage.colName}
+                </th>
+                <th className="w-[72px] min-w-[72px] px-2 py-5 text-center text-primary sm:w-auto">
                   {t.attendancePage.colPresent}
                 </th>
-                <th className="px-2 py-5 text-center text-rose-600">
+                <th className="w-[72px] min-w-[72px] px-2 py-5 text-center text-rose-600 sm:w-auto">
                   {t.attendancePage.colAbsent}
                 </th>
-                <th className="px-2 py-5 text-center text-amber-700">
+                <th className="min-w-[100px] px-2 py-5 text-center text-amber-700 sm:w-auto">
                   {t.attendancePage.colUniformIssue}
                 </th>
               </tr>
@@ -463,7 +465,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
             <tbody>
               {filteredStudents.map((student) => (
                 <tr key={student.id} className="border-t border-border">
-                  <td className="px-3 py-4">
+                  <td className="sticky start-0 z-10 w-[145px] min-w-[145px] max-w-[165px] border-e border-border bg-surface px-3 py-4 sm:w-auto sm:max-w-none">
                     <p className="text-sm font-bold">{student.name}</p>
 
                     {student.uniformIssues.length > 0 && (

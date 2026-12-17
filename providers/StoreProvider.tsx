@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Provider } from "react-redux";
+import ColdStartBanner from "@/components/ui/ColdStartBanner";
 import { makeStore, type AppStore } from "@/lib/store/store";
 import { PageTransitionProvider } from "./PageTransitionProvider";
 import SessionInitializer from "./SessionInitializer";
@@ -25,6 +26,7 @@ export default function StoreProvider({ children }: StoreProviderProps) {
   return (
     <Provider store={store}>
       <SessionInitializer />
+      <ColdStartBanner />
       <ToastProvider>
         <PageTransitionProvider>{children}</PageTransitionProvider>
       </ToastProvider>

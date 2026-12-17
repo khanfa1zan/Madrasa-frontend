@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { GoogleLogin } from "@react-oauth/google";
+import LoadingButton from "@/components/ui/LoadingButton";
 import { apiRequest } from "@/lib/api/api-client";
 
 type RegisterResponse = {
@@ -210,13 +211,14 @@ export default function RegisterPage() {
                 </p>
               </div>
 
-              <button
+              <LoadingButton
                 type="submit"
-                disabled={isLoading}
+                isLoading={isLoading}
+                loadingText="Submitting..."
                 className="w-full rounded-lg bg-[#0F5A3E] py-3 font-semibold text-white transition hover:bg-[#0A452E] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isLoading ? "Submitting..." : "Create Account"}
-              </button>
+                Create Account
+              </LoadingButton>
             </form>
 
             <p className="mt-6 text-center text-sm text-gray-500">

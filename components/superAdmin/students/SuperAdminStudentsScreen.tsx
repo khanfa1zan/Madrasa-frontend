@@ -153,7 +153,14 @@ export default function SuperAdminStudentsScreen() {
 
         if (!active) return;
 
-        const mappedStudents: Student[] = response.map((student) => ({
+        const sortedStudents = [...response].sort((a, b) => {
+          const timeDiff = Date.parse(b.createdAt) - Date.parse(a.createdAt);
+          return Number.isFinite(timeDiff) && timeDiff !== 0
+            ? timeDiff
+            : b.id - a.id;
+        });
+
+        const mappedStudents: Student[] = sortedStudents.map((student) => ({
           id: student.id,
           rollNumber: `ST${String(student.id).padStart(3, "0")}`,
           fullName: student.fullName,
@@ -397,7 +404,7 @@ export default function SuperAdminStudentsScreen() {
 
     pendingStudentRef.current = null;
 
-    setStudents((previous) => [...previous, newStudent]);
+    setStudents((previous) => [newStudent, ...previous]);
     setSearch("");
     setSuccessStudent(newStudent);
   }

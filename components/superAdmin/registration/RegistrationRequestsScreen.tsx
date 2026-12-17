@@ -246,7 +246,7 @@ export default function RegistrationRequestsScreen() {
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: "easeOut" }}
-      className="fix space-y-5 py-5"
+      className="fix space-y-5 pt-5 pb-[calc(6.5rem+env(safe-area-inset-bottom))]"
     >
       {/* Header */}
       <div>

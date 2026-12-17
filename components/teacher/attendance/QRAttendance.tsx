@@ -440,11 +440,11 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
       </AnimatePresence>
 
       {/* Scanner Container */}
-      <div className="relative overflow-hidden rounded-2xl border-2 border-primary/20 bg-black shadow-lg">
+      <div className="relative overflow-hidden rounded-2xl border-2 border-primary/20 bg-black shadow-lg md:mx-auto md:w-full md:max-w-[440px]">
         {/* Hide html5-qrcode's default white corner borders inside #qr-shaded-region so only our green frame renders */}
         <div
           id="qr-reader"
-          className="relative mx-auto min-h-[372px] w-full overflow-hidden sm:min-h-[400px] [&_#qr-shaded-region>div]:!hidden [&_video]:!h-full [&_video]:min-h-[372px] sm:[&_video]:min-h-[400px] [&_video]:!w-full [&_video]:!object-cover"
+          className="relative mx-auto min-h-[372px] w-full overflow-hidden sm:min-h-[400px] md:h-[400px] md:min-h-[400px] [&_#qr-shaded-region>div]:!hidden [&_video]:!h-full [&_video]:min-h-[372px] sm:[&_video]:min-h-[400px] md:[&_video]:!h-[400px] md:[&_video]:min-h-[400px] [&_video]:!w-full [&_video]:!object-cover"
         />
 
         {/* Camera Switch Button - Spaced away from right edge and below scan frame */}
@@ -463,10 +463,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
         {/* Single symmetrical green scanning frame corners */}
         {isScanning && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-            <div
-              className="relative"
-              // style={{ width: `${qrBoxSize}px`, height: `${qrBoxSize}px` }}
-            >
+            <div className="relative h-[240px] w-[240px] sm:h-[260px] sm:w-[260px]">
               <div className="absolute left-0 top-0 h-8 w-8 rounded-tl-sm border-l-4 border-t-4 border-primary" />
               <div className="absolute right-0 top-0 h-8 w-8 rounded-tr-sm border-r-4 border-t-4 border-primary" />
               <div className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-sm border-b-4 border-l-4 border-primary" />
@@ -479,7 +476,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
       {/* Status Indicator */}
       <div
         aria-live="polite"
-        className="flex items-center justify-center gap-2 rounded-lg bg-surface-muted px-4 py-3"
+        className="flex items-center justify-center gap-2 rounded-lg bg-surface-muted px-4 py-3 md:mx-auto md:w-full md:max-w-[440px]"
       >
         {isProcessing ? (
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
