@@ -9,7 +9,6 @@ import {
 import { useAppDispatch } from "@/lib/store/hooks";
 import LoadingButton from "@/components/ui/LoadingButton";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 
 export default function ForgotPasswordPage() {
   const dispatch = useAppDispatch();
@@ -85,9 +84,6 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  useEffect(() => {
-    handleStartOver();
-  }, []);
   return (
     <main className="min-h-screen flex justify-center bg-background px-4 py-3">
       <div className="w-full max-w-[440px]">

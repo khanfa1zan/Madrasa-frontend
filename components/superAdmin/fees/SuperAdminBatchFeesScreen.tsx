@@ -89,7 +89,6 @@ function formatCurrency(amount: number) {
 }
 
 export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
-  const pathname = usePathname();
   const { showToast } = useToast();
 
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth);
@@ -288,7 +287,6 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
         },
       ]
     : [];
-  console.log("Batch Fees batchId:", batchId);
 
   return (
     <div className="min-h-screen bg-background pb-24">

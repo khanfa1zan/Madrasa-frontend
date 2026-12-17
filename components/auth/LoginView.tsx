@@ -47,7 +47,7 @@ export default function LoginView({
         <section className="mt-4 rounded-xl bg-surface p-5 shadow-sm">
           <h2 className="text-base text-center font-semibold">Sign In</h2>
 
-          <p className="mt-1 text-xs text-center  text-text-secondary">
+          <p className="mt-1 text-xs text-center text-text-secondary">
             Welcome back! Please enter your details.
           </p>
 
@@ -161,7 +161,7 @@ export default function LoginView({
           </form>
 
           <p className="mt-6 text-center text-sm text-text-secondary">
-            Don't have an account?{" "}
+            Don&apos;t have an account?{" "}
             <Link
               href="/register"
               className="font-semibold text-primary hover:underline"

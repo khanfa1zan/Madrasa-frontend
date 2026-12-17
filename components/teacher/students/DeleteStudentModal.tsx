@@ -51,14 +51,14 @@ export default function DeleteStudentModal({
           !
         </div>
 
-        <h2 className="mt-4 text-lg font-bold">Delete Student?</h2>
+        <h2 className="mt-4 text-lg font-bold">Remove Student</h2>
 
         <p className="mt-2 text-sm text-text-muted">
-          Are you sure you want to delete{" "}
+          Are you sure you want to remove{" "}
           <span className="font-semibold text-text-primary">
             {student.fullName}
           </span>
-          ? This action cannot be undone.
+          ? Their attendance and fee records will remain preserved.
         </p>
 
         {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
@@ -77,10 +77,10 @@ export default function DeleteStudentModal({
             type="button"
             onClick={handleDelete}
             isLoading={deleting}
-            loadingText="Deleting..."
+            loadingText="Removing..."
             className="rounded-xl bg-red-600 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
           >
-            Delete
+            Remove
           </LoadingButton>
         </div>
       </div>

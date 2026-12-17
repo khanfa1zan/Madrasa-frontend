@@ -1,33 +1,84 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 
+import { apiRequest } from "@/lib/api/api-client";
+import { Skeleton } from "@/components/ui/Skeleton";
 import MarkAttendance from "@/components/teacher/attendance/MarkAttendance";
 import ViewAttendance from "@/components/teacher/attendance/ViewAttendance";
 import QRAttendance from "@/components/teacher/attendance/QRAttendance";
-import SuperAdminBottomNav from "../layout/SuperAdminBottomNav";
 import TeacherAttendanceReport from "@/components/superAdmin/attendance/TeacherAttendanceReport";
 
 type AttendanceTab = "MARK" | "VIEW" | "QR" | "TEACHER";
 
-const navigation = [
-  { label: "Overview", href: "/super-admin", icon: "▦" },
-  { label: "Batches", href: "/super-admin/batches", icon: "▤" },
-  { label: "Students", href: "/super-admin/students", icon: "♙" },
-  { label: "Attendance", href: "/super-admin/attendance", icon: "▣" },
-  { label: "Fees", href: "/super-admin/fees", icon: "₹" },
-];
+interface Batch {
+  id: number;
+  batchName: string;
+  startTime: string;
+  endTime: string;
+  isActive: boolean;
+}
 
 export default function SuperAdminAttendanceScreen() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const batchId = Number(searchParams.get("batchId"));
+  const batchIdFromUrl = Number(searchParams.get("batchId"));
 
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [loadingBatches, setLoadingBatches] = useState(true);
+  const [batchError, setBatchError] = useState("");
   const [activeTab, setActiveTab] = useState<AttendanceTab>("MARK");
+
+  useEffect(() => {
+    let active = true;
+
+    async function fetchBatches() {
+      try {
+        const response = await apiRequest<Batch[]>("/api/batches");
+
+        if (!active) return;
+
+        setBatches(response.filter((batch) => batch.isActive));
+      } catch (err) {
+        if (!active) return;
+        setBatchError(
+          err instanceof Error ? err.message : "Failed to load batches.",
+        );
+      } finally {
+        if (active) setLoadingBatches(false);
+      }
+    }
+
+    void fetchBatches();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedBatchId = useMemo(() => {
+    if (batches.length === 0) return null;
+    const validBatch = batches.some((batch) => batch.id === batchIdFromUrl);
+    return validBatch ? batchIdFromUrl : batches[0].id;
+  }, [batches, batchIdFromUrl]);
+
+  useEffect(() => {
+    if (loadingBatches || batches.length === 0 || selectedBatchId === null) {
+      return;
+    }
+
+    const validBatch = batches.some((batch) => batch.id === batchIdFromUrl);
+    if (!validBatch) {
+      router.replace(`${pathname}?batchId=${selectedBatchId}`);
+    }
+  }, [batches, batchIdFromUrl, loadingBatches, pathname, router, selectedBatchId]);
+
+  function handleBatchChange(id: number) {
+    router.replace(`${pathname}?batchId=${id}`);
+  }
 
   const tabs: { id: AttendanceTab; label: string }[] = [
     { id: "MARK", label: "Mark" },
@@ -42,17 +93,55 @@ export default function SuperAdminAttendanceScreen() {
         <section>
           <h1 className="text-xl font-bold text-text-primary">Attendance</h1>
           <p className="mt-1 text-xs text-text-muted">
-            Manage student attendance.
+            Manage student and teacher attendance.
           </p>
         </section>
 
-        {!batchId || Number.isNaN(batchId) ? (
+        {loadingBatches ? (
+          <div
+            role="status"
+            aria-busy="true"
+            aria-label="Loading batches..."
+            className="space-y-2"
+          >
+            <span className="sr-only">Loading batches...</span>
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-12 w-full rounded-xl" />
+          </div>
+        ) : batchError ? (
+          <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {batchError}
+          </p>
+        ) : batches.length === 0 || selectedBatchId === null ? (
           <p className="rounded-xl border border-border bg-surface p-5 text-center text-sm text-text-muted">
-            Please select a batch first.
+            No active batches found.
           </p>
         ) : (
           <>
-            <div className="grid grid-cols-3 rounded-xl border border-border bg-surface p-1">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="attendance-batch"
+                className="block text-xs font-semibold text-text-secondary"
+              >
+                Select Batch
+              </label>
+              <select
+                id="attendance-batch"
+                value={selectedBatchId}
+                onChange={(event) =>
+                  handleBatchChange(Number(event.target.value))
+                }
+                className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary"
+              >
+                {batches.map((batch) => (
+                  <option key={batch.id} value={batch.id}>
+                    {batch.batchName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface p-1 sm:grid-cols-4">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
@@ -69,19 +158,18 @@ export default function SuperAdminAttendanceScreen() {
               ))}
             </div>
 
-            {activeTab === "MARK" && <MarkAttendance batchId={batchId} />}
+            {activeTab === "MARK" && <MarkAttendance batchId={selectedBatchId} />}
 
-            {activeTab === "VIEW" && <ViewAttendance batchId={batchId} />}
+            {activeTab === "VIEW" && <ViewAttendance batchId={selectedBatchId} />}
 
-            {activeTab === "QR" && <QRAttendance batchId={batchId} />}
+            {activeTab === "QR" && <QRAttendance batchId={selectedBatchId} />}
+
+            {activeTab === "TEACHER" && (
+              <TeacherAttendanceReport batchId={selectedBatchId} />
+            )}
           </>
         )}
       </main>
-
-      {/* <SuperAdminBottomNav
-        batchId={batchId && !Number.isNaN(batchId) ? batchId : undefined}
-      /> */}
-      {activeTab === "TEACHER" && <TeacherAttendanceReport batchId={batchId} />}
     </div>
   );
 }

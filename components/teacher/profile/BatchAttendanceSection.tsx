@@ -69,11 +69,18 @@ export default function BatchAttendanceSection({
   onMonthChange,
   onSelectBatch,
 }: BatchAttendanceSectionProps) {
-  const presentDays = attendance.filter(
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+  const recordedDays = attendance.filter(
+    (item) => item.attendanceDate <= todayIso,
+  );
+
+  const presentDays = recordedDays.filter(
     (item) => item.status === "PRESENT",
   ).length;
 
-  const absentDays = attendance.filter(
+  const absentDays = recordedDays.filter(
     (item) => item.status === "ABSENT",
   ).length;
 
@@ -83,7 +90,7 @@ export default function BatchAttendanceSection({
         <div>
           <h2 className="text-base font-bold">My Attendance</h2>
           <p className="mt-1 text-xs text-text-muted">
-            View your attendance batch-wise
+            View batch-wise attendance log
           </p>
         </div>
 
@@ -99,7 +106,7 @@ export default function BatchAttendanceSection({
         <ProfileSkeleton />
       ) : batches.length === 0 ? (
         <p className="rounded-xl bg-surface p-5 text-center text-sm text-text-muted">
-          No batches assigned to you.
+          No assigned batches found.
         </p>
       ) : (
         <>
@@ -112,7 +119,7 @@ export default function BatchAttendanceSection({
                   key={batch.id}
                   type="button"
                   onClick={() => onSelectBatch(batch.id)}
-                  className={`rounded-xl border p-4 text-left transition ${
+                  className={`rounded-xl border p-4 text-start transition ${
                     isSelected
                       ? "border-primary bg-primary/5"
                       : "border-border bg-surface hover:border-primary/50"
@@ -128,7 +135,7 @@ export default function BatchAttendanceSection({
                     )}
                   </div>
 
-                  <p className="mt-2 text-xs text-text-muted">
+                  <p className="mt-2 w-fit text-xs text-text-muted">
                     {formatTime(batch.startTime)} – {formatTime(batch.endTime)}
                   </p>
                 </button>
@@ -164,9 +171,15 @@ export default function BatchAttendanceSection({
                   rows={2}
                   columns={5}
                   hasSearch={false}
-                  label="Loading attendance..."
+                  label="Loading..."
                 />
               </div>
+            ) : attendance.length === 0 ? (
+              !error && (
+                <p className="py-6 text-center text-sm text-text-muted">
+                  No monthly attendance records found.
+                </p>
+              )
             ) : (
               <LoadingReveal className="mt-4 overflow-x-auto">
                 <table className="w-full min-w-max border-collapse text-center">
@@ -202,38 +215,40 @@ export default function BatchAttendanceSection({
                         Status
                       </td>
 
-                      {attendance.map((item) => (
-                        <td
-                          key={item.attendanceDate}
-                          className="border-b border-border px-2 py-4"
-                        >
-                          <span
-                            className={`inline-flex min-w-[34px] justify-center rounded-md px-2 py-1 text-[10px] font-bold ${
-                              item.status === "PRESENT"
-                                ? "bg-green-100 text-green-700"
-                                : item.status === "ABSENT"
-                                  ? "bg-red-100 text-red-700"
-                                  : "bg-gray-100 text-gray-600"
-                            }`}
+                      {attendance.map((item) => {
+                        const isFuture = item.attendanceDate > todayIso;
+
+                        return (
+                          <td
+                            key={item.attendanceDate}
+                            className="border-b border-border px-2 py-4"
                           >
-                            {item.status === "PRESENT"
-                              ? "P"
-                              : item.status === "ABSENT"
-                                ? "A"
-                                : "H"}
-                          </span>
-                        </td>
-                      ))}
+                            {isFuture ? (
+                              <span className="text-xs text-text-muted">—</span>
+                            ) : (
+                              <span
+                                className={`inline-flex min-w-[34px] justify-center rounded-md px-2 py-1 text-[10px] font-bold ${
+                                  item.status === "PRESENT"
+                                    ? "bg-green-100 text-green-700"
+                                    : item.status === "ABSENT"
+                                      ? "bg-red-100 text-red-700"
+                                      : "bg-gray-100 text-gray-600"
+                                }`}
+                              >
+                                {item.status === "PRESENT"
+                                  ? "P"
+                                  : item.status === "ABSENT"
+                                    ? "A"
+                                    : "H"}
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
                     </tr>
                   </tbody>
                 </table>
               </LoadingReveal>
-            )}
-
-            {!isLoadingAttendance && !error && attendance.length === 0 && (
-              <p className="py-6 text-center text-sm text-text-muted">
-                No attendance records found for this month.
-              </p>
             )}
 
             <div className="mt-4 flex flex-wrap gap-4 text-[11px] text-text-muted">

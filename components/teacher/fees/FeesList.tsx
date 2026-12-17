@@ -49,7 +49,7 @@ export default function FeesList({ students, onMarkPaid }: FeesListProps) {
   const filters: { label: string; value: StatusFilter; count: number }[] = [
     { label: "All", value: "ALL", count: students.length },
     { label: "Paid", value: "PAID", count: paidCount },
-    { label: "Overdue", value: "OVERDUE", count: overdueCount },
+    { label: "Payment pending", value: "OVERDUE", count: overdueCount },
   ];
 
   return (
@@ -74,7 +74,7 @@ export default function FeesList({ students, onMarkPaid }: FeesListProps) {
           layout
           className="rounded-xl border border-red-100 bg-surface p-4"
         >
-          <p className="text-xs font-medium text-text-muted">Overdue</p>
+          <p className="text-xs font-medium text-text-muted">Payment pending</p>
           <motion.p
             key={overdueCount}
             initial={{ opacity: 0, y: 5 }}
@@ -90,7 +90,7 @@ export default function FeesList({ students, onMarkPaid }: FeesListProps) {
         type="search"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
-        placeholder="Search student by name or roll no."
+        placeholder="Search by student name or roll number..."
         className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary"
       />
 
@@ -112,9 +112,9 @@ export default function FeesList({ students, onMarkPaid }: FeesListProps) {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="grid grid-cols-12 gap-2 bg-surface-muted px-3 py-3 text-[10px] font-bold uppercase tracking-wide text-text-muted">
-          <div className="col-span-4">Full Name</div>
-          <div className="col-span-3">Status</div>
+        <div className="grid grid-cols-9 gap-2 bg-surface-muted px-3 py-3 text-[10px] font-bold uppercase tracking-wide text-text-muted">
+          <div className="col-span-4">Student</div>
+          <div className="col-span-2">Status</div>
           <div className="col-span-3 text-right">Action</div>
         </div>
 
@@ -156,7 +156,7 @@ export default function FeesList({ students, onMarkPaid }: FeesListProps) {
                       </span>
                     ) : (
                       <span className="inline-flex rounded-full bg-red-100 px-2 py-1 text-[10px] font-bold text-red-700">
-                        Overdue · {student.overdueMonths}M
+                        Pending · {student.overdueMonths}M
                       </span>
                     )}
                   </div>
@@ -172,7 +172,7 @@ export default function FeesList({ students, onMarkPaid }: FeesListProps) {
                       </button>
                     ) : (
                       <span className="text-[10px] font-medium text-text-muted">
-                        Receipt ✓
+                        Paid
                       </span>
                     )}
                   </div>

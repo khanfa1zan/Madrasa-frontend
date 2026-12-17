@@ -176,11 +176,6 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
-type Props = {
-  batchId?: number | string;
-  activeItem?: "Overview" | "Batches" | "Students" | "Attendance" | "Fees";
-};
-
 const navigation = [
   {
     label: "Overview",

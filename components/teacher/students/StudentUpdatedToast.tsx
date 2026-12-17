@@ -19,9 +19,7 @@ export default function StudentUpdatedToast({
         </div>
 
         <div className="min-w-0">
-          <p className="text-sm font-semibold">
-            Student details updated successfully
-          </p>
+          <p className="text-sm font-semibold">Student details updated</p>
           <p className="mt-1 text-xs text-text-muted">{studentName}</p>
         </div>
       </div>

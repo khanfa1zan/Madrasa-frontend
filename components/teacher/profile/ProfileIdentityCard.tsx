@@ -1,3 +1,4 @@
+"use client";
 
 interface ProfileIdentityCardProps {
   teacherName: string;
@@ -24,6 +25,7 @@ export default function ProfileIdentityCard({
         <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-primary-light bg-primary text-2xl font-bold text-white">
           {teacherName
             .split(" ")
+            .filter(Boolean)
             .slice(0, 2)
             .map((part) => part[0])
             .join("")
@@ -31,48 +33,34 @@ export default function ProfileIdentityCard({
         </div>
 
         <span className="mt-3 rounded-full bg-primary-light px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-primary">
-          Verified Faculty
+          Verified Teacher
         </span>
 
-        <h2 className="mt-2 text-lg font-bold">
-          {teacherName}
-        </h2>
+        <h2 className="mt-2 text-lg font-bold">{teacherName}</h2>
 
-        <p className="mt-1 text-sm font-medium text-primary">
-          {designation}
-        </p>
+        <p className="mt-1 text-sm font-medium text-primary">{designation}</p>
 
         <p className="mt-2 text-xs text-text-muted">
-          Madrasa-e-Taiba · ID: {teacherId}
+          Madrasa Management · ID {teacherId}
         </p>
       </div>
 
       <div className="mt-6 grid grid-cols-3 gap-2 rounded-lg bg-surface-muted p-3 text-center">
         <div>
-          <p className="text-xl font-bold text-primary">
-            {batchCount}
-          </p>
-          <p className="mt-1 text-[10px] text-text-muted">
-            Daily Batches
-          </p>
+          <p className="text-xl font-bold text-primary">{batchCount}</p>
+          <p className="mt-1 text-[10px] text-text-muted">Assigned Batches</p>
         </div>
 
         <div>
-          <p className="text-xl font-bold text-primary">
-            {daysConducted}
-          </p>
-          <p className="mt-1 text-[10px] text-text-muted">
-            Days Conducted
-          </p>
+          <p className="text-xl font-bold text-primary">{daysConducted}</p>
+          <p className="mt-1 text-[10px] text-text-muted">Days Present</p>
         </div>
 
         <div>
           <p className="text-xl font-bold text-primary">
             {attendancePercentage}%
           </p>
-          <p className="mt-1 text-[10px] text-text-muted">
-            My Presence
-          </p>
+          <p className="mt-1 text-[10px] text-text-muted">My Attendance</p>
         </div>
       </div>
     </section>

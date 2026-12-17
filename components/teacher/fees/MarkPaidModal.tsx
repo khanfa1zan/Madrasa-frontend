@@ -85,7 +85,7 @@ export default function MarkPaidModal({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label="Close"
             className="rounded-lg px-3 py-1 text-xl text-text-muted hover:bg-surface-muted disabled:opacity-50"
           >
             ×
@@ -94,7 +94,7 @@ export default function MarkPaidModal({
 
         <div className="mb-5 rounded-xl bg-surface-muted p-4">
           <p className="text-sm font-medium text-text-secondary">
-            Select overdue months
+            Select pending months
           </p>
           <p className="mt-1 text-xs text-text-muted">
             Monthly fee: ₹{MONTHLY_FEE}

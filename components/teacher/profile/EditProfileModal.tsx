@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { apiRequest } from "@/lib/api/api-client";
 import LoadingButton from "@/components/ui/LoadingButton";
+import { useAppDispatch } from "@/lib/store/hooks";
+import { updateUserProfileName } from "@/lib/store/features/auth/authSlice";
 
 interface UserProfile {
   id: number;
@@ -22,6 +24,7 @@ export default function EditProfileModal({
   onClose,
   onUpdated,
 }: EditProfileModalProps) {
+  const dispatch = useAppDispatch();
   const [fullName, setFullName] = useState(profile.fullName);
   const [email, setEmail] = useState(profile.email);
   const [isSaving, setIsSaving] = useState(false);
@@ -50,6 +53,7 @@ export default function EditProfileModal({
         }),
       });
 
+      dispatch(updateUserProfileName(updatedProfile.fullName));
       onUpdated(updatedProfile);
       onClose();
     } catch (err) {
@@ -80,7 +84,9 @@ export default function EditProfileModal({
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="mb-1 block text-sm font-medium">Full Name</label>
+            <label className="mb-1 block text-sm font-medium">
+              Full Name
+            </label>
             <input
               type="text"
               value={fullName}

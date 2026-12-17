@@ -8,6 +8,7 @@ import { apiRequest, ApiError } from "@/lib/api/api-client";
 import { ListSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import Spinner from "@/components/ui/Spinner";
 import { useToast } from "@/providers/ToastProvider";
+import { useLanguage } from "@/providers/LanguageProvider";
 import MarkAttendance from "@/components/teacher/attendance/MarkAttendance";
 import ViewAttendance from "@/components/teacher/attendance/ViewAttendance";
 import QRAttendance from "@/components/teacher/attendance/QRAttendance";
@@ -28,6 +29,7 @@ export default function AttendanceScreen() {
 
   const user = useSelector((state: AuthState) => state.auth.user);
   const { showToast } = useToast();
+  const { t } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<AttendanceTab>("QR");
   const [teacherMarked, setTeacherMarked] = useState(false);
@@ -111,7 +113,7 @@ export default function AttendanceScreen() {
   if (!batchId || Number.isNaN(batchId)) {
     return (
       <p className="rounded-xl border border-border bg-surface p-5 text-sm text-text-muted">
-        Please select a batch first.
+        {t.common.pleaseSelectBatchFirst}
       </p>
     );
   }
@@ -125,9 +127,9 @@ export default function AttendanceScreen() {
   return (
     <section className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold">Attendance</h1>
+        <h1 className="text-2xl font-semibold">{t.attendancePage.title}</h1>
         <p className="mt-1 text-sm text-text-muted">
-          Manage and review student attendance.
+          {t.attendancePage.teacherSubtitle}
         </p>
       </div>
 
@@ -138,7 +140,8 @@ export default function AttendanceScreen() {
       >
         <div>
           <p className="text-sm font-semibold">
-            {user?.fullName ?? "Teacher"} Hazrat, mark your attendance.
+            {user?.fullName ?? t.common.teacherRole} {t.common.hazratSuffix},{" "}
+            {t.attendancePage.markAttendancePrompt}
           </p>
 
           {isLoading ? (
@@ -148,10 +151,10 @@ export default function AttendanceScreen() {
           ) : (
             <p className="mt-1 text-xs text-text-muted">
               {isSubmitting
-                ? "Marking your attendance..."
+                ? t.attendancePage.markingAttendance
                 : teacherMarked
-                  ? "Your attendance is marked PRESENT."
-                  : "Mark your attendance before marking students."}
+                  ? t.attendancePage.markedPresent
+                  : t.attendancePage.markBeforeStudents}
             </p>
           )}
         </div>
@@ -205,7 +208,7 @@ export default function AttendanceScreen() {
           <QRAttendance batchId={batchId} />
         ) : (
           <p className="rounded-xl border border-border bg-surface p-5 text-center text-sm text-text-muted">
-            Please mark your attendance first to use QR attendance.
+            {t.attendancePage.markFirstForQr}
           </p>
         ))}
     </section>

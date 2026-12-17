@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { UserCheck, Users, UserX } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api/api-client";
 import {
   ListSkeleton,
   LoadingReveal,
   TableSkeleton,
 } from "@/components/ui/Skeleton";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 type AttendanceStatus = "PRESENT" | "ABSENT";
 
@@ -31,6 +33,11 @@ interface AttendanceRecord {
   status: AttendanceStatus;
   uniformIssues: string[];
   markedVia: string;
+}
+
+interface StudentResponse {
+  id: number;
+  isActive: boolean;
 }
 
 interface ViewAttendanceProps {
@@ -107,8 +114,8 @@ function getDatesBetween(from: string, to: string): string[] {
   return dates;
 }
 
-function formatDate(date: string): string {
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+function formatDate(date: string, locale: string): string {
+  return new Date(`${date}T00:00:00`).toLocaleDateString(locale, {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -127,10 +134,13 @@ function getErrorMessage(error: unknown): string {
 }
 
 export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
+  const { language, t } = useLanguage();
+  const locale = language === "ur" ? "ur-PK" : "en-IN";
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
+  const [totalBatchStudents, setTotalBatchStudents] = useState<number>(0);
   const [filter, setFilter] = useState<DateFilter>("TODAY");
-  const [fromDate, setFromDate] = useState(getDateRange("MONTH").from);
-  const [toDate, setToDate] = useState(getLocalDate());
+  const [fromDate, setFromDate] = useState(() => getDateRange("TODAY").from);
+  const [toDate, setToDate] = useState(() => getDateRange("TODAY").to);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | AttendanceStatus>(
     "ALL",
@@ -140,8 +150,11 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   const loadAttendance = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+
     if (!batchId || !fromDate || !toDate || fromDate > toDate) {
       setRecords([]);
       setLoading(false);
@@ -161,13 +174,23 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
     setError(null);
 
     try {
-      const responses = await Promise.all(
-        dates.map((date) =>
-          apiRequest<AttendanceResponse[]>(
-            `/api/attendance?batchId=${batchId}&date=${date}`,
+      const [responses, batchStudents] = await Promise.all([
+        Promise.all(
+          dates.map((date) =>
+            apiRequest<AttendanceResponse[]>(
+              `/api/attendance?batchId=${batchId}&date=${date}`,
+            ),
           ),
         ),
-      );
+        apiRequest<StudentResponse[]>(`/api/students/batch/${batchId}`),
+      ]);
+
+      if (requestId !== requestIdRef.current) return;
+
+      const activeStudentCount = batchStudents.filter(
+        (student) => student.isActive,
+      ).length;
+      setTotalBatchStudents(activeStudentCount);
 
       const attendanceRecords = responses.flat().map((item) => ({
         id: item.id,
@@ -181,72 +204,19 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
 
       setRecords(attendanceRecords);
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(getErrorMessage(err));
       setRecords([]);
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [batchId, fromDate, toDate]);
 
   useEffect(() => {
-    let active = true;
-
-    const load = async () => {
-      if (!batchId || !fromDate || !toDate || fromDate > toDate) {
-        setRecords([]);
-        setLoading(false);
-        return;
-      }
-
-      const dates = getDatesBetween(fromDate, toDate);
-
-      if (dates.length > 31) {
-        setRecords([]);
-        setError("Please select a date range of 31 days or less.");
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-      setError(null);
-
-      try {
-        const responses = await Promise.all(
-          dates.map((date) =>
-            apiRequest<AttendanceResponse[]>(
-              `/api/attendance?batchId=${batchId}&date=${date}`,
-            ),
-          ),
-        );
-
-        if (!active) return;
-
-        setRecords(
-          responses.flat().map((item) => ({
-            id: item.id,
-            studentId: item.studentId,
-            studentName: item.studentName,
-            date: item.attendanceDate,
-            status: item.status,
-            uniformIssues: item.uniformIssues ?? [],
-            markedVia: item.markedVia,
-          })),
-        );
-      } catch (err) {
-        if (!active) return;
-        setError(getErrorMessage(err));
-        setRecords([]);
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    void load();
-
-    return () => {
-      active = false;
-    };
-  }, [batchId, fromDate, toDate]);
+    void loadAttendance();
+  }, [loadAttendance]);
 
   const filteredRecords = useMemo(() => {
     return records.filter((record) => {
@@ -335,14 +305,18 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   return (
     <section className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold text-text">Attendance Records</h2>
-        <p className="mt-1 text-sm text-text-muted">Batch {batchId}</p>
+        <h2 className="text-lg font-semibold text-text">
+          {t.attendancePage.recordsTitle}
+        </h2>
+        <p className="mt-1 text-sm text-text-muted">
+          {t.common.batch} {batchId}
+        </p>
       </div>
 
       {/* Month Picker */}
       <div>
         <label className="mb-2 block text-sm font-medium text-text">
-          Select Month
+          {t.attendancePage.selectMonth}
         </label>
 
         <input
@@ -358,10 +332,10 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
       <div className="grid grid-cols-4 gap-2">
         {(
           [
-            ["TODAY", "Today"],
-            ["WEEK", "Week"],
-            ["MONTH", "Month"],
-            ["CUSTOM", "Custom"],
+            ["TODAY", t.attendancePage.filterToday],
+            ["WEEK", t.attendancePage.filterWeek],
+            ["MONTH", t.attendancePage.filterMonth],
+            ["CUSTOM", t.attendancePage.filterCustom],
           ] as const
         ).map(([value, label]) => (
           <button
@@ -382,7 +356,9 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
       {filter === "CUSTOM" && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-sm text-text-muted">From</label>
+            <label className="mb-1 block text-sm text-text-muted">
+              {t.attendancePage.from}
+            </label>
             <input
               type="date"
               value={fromDate}
@@ -393,7 +369,9 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm text-text-muted">To</label>
+            <label className="mb-1 block text-sm text-text-muted">
+              {t.attendancePage.to}
+            </label>
             <input
               type="date"
               value={toDate}
@@ -406,33 +384,58 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
         </div>
       )}
 
-      {/* Summary */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-xl border border-border bg-surface p-3">
-          <p className="text-xs text-text-muted">Total</p>
-          <p className="mt-1 text-2xl font-semibold">{records.length}</p>
-        </div>
+      {/* Today's Attendance Summary */}
+      {filter === "TODAY" && (
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+          <div className="rounded-2xl border border-border bg-surface p-3.5 shadow-sm sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted sm:text-xs">
+                {t.attendancePage.totalStudentsMetric}
+              </p>
+              <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex">
+                <Users size={16} />
+              </span>
+            </div>
+            <p className="mt-2 text-2xl font-bold tabular-nums text-text-primary sm:text-3xl">
+              {totalBatchStudents}
+            </p>
+          </div>
 
-        <div className="rounded-xl border border-border bg-surface p-3">
-          <p className="text-xs text-text-muted">Present</p>
-          <p className="mt-1 text-2xl font-semibold text-green-600">
-            {totalPresent}
-          </p>
-        </div>
+          <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3.5 shadow-sm sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-primary-dark sm:text-xs">
+                {t.attendancePage.presentMetric}
+              </p>
+              <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary sm:flex">
+                <UserCheck size={16} />
+              </span>
+            </div>
+            <p className="mt-2 text-2xl font-bold tabular-nums text-primary sm:text-3xl">
+              {totalPresent}
+            </p>
+          </div>
 
-        <div className="rounded-xl border border-border bg-surface p-3">
-          <p className="text-xs text-text-muted">Absent</p>
-          <p className="mt-1 text-2xl font-semibold text-red-600">
-            {totalAbsent}
-          </p>
+          <div className="rounded-2xl border border-rose-200/80 bg-rose-50/70 p-3.5 shadow-sm sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700 sm:text-xs">
+                {t.attendancePage.absentMetric}
+              </p>
+              <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600 sm:flex">
+                <UserX size={16} />
+              </span>
+            </div>
+            <p className="mt-2 text-2xl font-bold tabular-nums text-rose-600 sm:text-3xl">
+              {totalAbsent}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Search and status filter */}
       <div className="flex flex-col gap-3 sm:flex-row">
         <input
           type="text"
-          placeholder="Search student..."
+          placeholder={t.attendancePage.searchStudentPlaceholder}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
@@ -445,28 +448,26 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
           }
           className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
         >
-          <option value="ALL">All Status</option>
-          <option value="PRESENT">Present</option>
-          <option value="ABSENT">Absent</option>
+          <option value="ALL">{t.attendancePage.allStatus}</option>
+          <option value="PRESENT">{t.common.present}</option>
+          <option value="ABSENT">{t.common.absent}</option>
         </select>
       </div>
 
-      {/* Records */}
       {/* Attendance Records */}
-
       {loading ? (
         filter === "TODAY" ? (
           <ListSkeleton
             count={4}
             variant="compact"
-            label="Loading attendance records..."
+            label={t.common.loading}
           />
         ) : (
           <TableSkeleton
             rows={5}
             columns={5}
             hasSearch={false}
-            label="Loading attendance overview..."
+            label={t.common.loading}
           />
         )
       ) : error ? (
@@ -474,15 +475,15 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
           {error}
           <button
             onClick={() => void loadAttendance()}
-            className="ml-2 font-semibold underline"
+            className="ms-2 font-semibold underline"
           >
-            Retry
+            {t.common.retry}
           </button>
         </div>
       ) : filter === "TODAY" ? (
         filteredRecords.length === 0 ? (
           <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
-            No attendance records found.
+            {t.attendancePage.noAttendanceRecords}
           </div>
         ) : (
           <LoadingReveal className="space-y-3">
@@ -495,17 +496,18 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
                   <p className="font-medium text-text">{record.studentName}</p>
 
                   <p className="mt-1 text-xs text-text-muted">
-                    {formatDate(record.date)}
+                    {formatDate(record.date, locale)}
                   </p>
 
                   {record.uniformIssues.length > 0 && (
                     <p className="mt-2 text-xs text-text-muted">
-                      Uniform issues: {record.uniformIssues.join(", ")}
+                      {t.attendancePage.uniformIssuesPrefix}{" "}
+                      {record.uniformIssues.join(", ")}
                     </p>
                   )}
 
                   <p className="mt-1 text-xs text-text-muted">
-                    Marked via: {record.markedVia}
+                    {t.attendancePage.markedVia} {record.markedVia}
                   </p>
                 </div>
 
@@ -516,7 +518,9 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
                       : "bg-red-100 text-red-700"
                   }`}
                 >
-                  {record.status}
+                  {record.status === "PRESENT"
+                    ? t.common.present
+                    : t.common.absent}
                 </span>
               </div>
             ))}
@@ -524,98 +528,108 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
         )
       ) : matrixRows.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
-          No attendance records found.
+          {t.attendancePage.noAttendanceRecords}
         </div>
       ) : (
         <LoadingReveal>
           <div className="overflow-hidden rounded-xl border border-border bg-surface">
-          <div className="border-b border-border px-4 py-3">
-            <h3 className="text-sm font-semibold">Attendance Overview</h3>
-            <p className="mt-1 text-xs text-text-muted">
-              {formatDate(fromDate)} – {formatDate(toDate)}
-            </p>
-          </div>
+            <div className="border-b border-border px-4 py-3">
+              <h3 className="text-sm font-semibold">
+                {t.attendancePage.attendanceOverview}
+              </h3>
+              <p className="mt-1 text-xs text-text-muted">
+                {formatDate(fromDate, locale)} – {formatDate(toDate, locale)}
+              </p>
+            </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-max border-collapse text-sm">
-              <thead>
-                <tr className="bg-surface-muted">
-                  <th className="sticky left-0 z-10 min-w-[145px] border-b border-r border-border bg-surface-muted px-4 py-3 text-left font-semibold">
-                    Student Name
-                  </th>
-
-                  {dates.map((date) => {
-                    const currentDate = new Date(`${date}T00:00:00`);
-
-                    return (
-                      <th
-                        key={date}
-                        className="min-w-[55px] border-b border-border px-2 py-3 text-center"
-                      >
-                        <span className="block text-xs font-semibold text-text">
-                          {currentDate.getDate()}
-                        </span>
-
-                        <span className="mt-1 block text-[11px] font-medium text-text-muted">
-                          {currentDate.toLocaleDateString("en-IN", {
-                            weekday: "short",
-                          })}
-                        </span>
-                      </th>
-                    );
-                  })}
-                </tr>
-              </thead>
-
-              <tbody>
-                {matrixRows.map((student) => (
-                  <tr
-                    key={student.studentId}
-                    className="hover:bg-surface-muted/50"
-                  >
-                    <td className="sticky left-0 z-10 border-b border-r border-border bg-surface px-4 py-3 font-medium">
-                      {student.studentName}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-max border-collapse text-sm">
+                <thead>
+                  <tr className="bg-surface-muted">
+                    <th className="sticky start-0 z-10 min-w-[145px] border-b border-e border-border bg-surface-muted px-4 py-3 text-start font-semibold">
+                      {t.attendancePage.studentNameCol}
+                    </th>
 
                     {dates.map((date) => {
-                      const status = student.attendance.get(date);
+                      const currentDate = new Date(`${date}T00:00:00`);
 
                       return (
-                        <td
+                        <th
                           key={date}
-                          className="border-b border-border px-2 py-3 text-center"
+                          className="min-w-[55px] border-b border-border px-2 py-3 text-center"
                         >
-                          {isSunday(date) ? (
-                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600">
-                              H
-                            </span>
-                          ) : status === "PRESENT" ? (
-                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-green-100 text-xs font-bold text-green-700">
-                              P
-                            </span>
-                          ) : status === "ABSENT" ? (
-                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-100 text-xs font-bold text-red-700">
-                              A
-                            </span>
-                          ) : (
-                            <span className="text-text-muted">—</span>
-                          )}
-                        </td>
+                          <span className="block text-xs font-semibold text-text">
+                            {currentDate.getDate()}
+                          </span>
+
+                          <span className="mt-1 block text-[11px] font-medium text-text-muted">
+                            {currentDate.toLocaleDateString(locale, {
+                              weekday: "short",
+                            })}
+                          </span>
+                        </th>
                       );
                     })}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
 
-          <div className="flex flex-wrap gap-4 border-t border-border px-4 py-3 text-xs">
-            <span className="font-medium text-green-700">● P - Present</span>
-            <span className="font-medium text-red-700">● A - Absent</span>
-            <span className="font-medium text-gray-600">● H - Holiday</span>
-            <span className="text-text-muted">— No record</span>
+                <tbody>
+                  {matrixRows.map((student) => (
+                    <tr
+                      key={student.studentId}
+                      className="hover:bg-surface-muted/50"
+                    >
+                      <td className="sticky start-0 z-10 border-b border-e border-border bg-surface px-4 py-3 text-start font-medium">
+                        {student.studentName}
+                      </td>
+
+                      {dates.map((date) => {
+                        const status = student.attendance.get(date);
+
+                        return (
+                          <td
+                            key={date}
+                            className="border-b border-border px-2 py-3 text-center"
+                          >
+                            {isSunday(date) ? (
+                              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600">
+                                H
+                              </span>
+                            ) : status === "PRESENT" ? (
+                              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-green-100 text-xs font-bold text-green-700">
+                                P
+                              </span>
+                            ) : status === "ABSENT" ? (
+                              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-100 text-xs font-bold text-red-700">
+                                A
+                              </span>
+                            ) : (
+                              <span className="text-text-muted">—</span>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-wrap gap-4 border-t border-border px-4 py-3 text-xs">
+              <span className="font-medium text-green-700">
+                ● P - {t.attendancePage.legendPresent}
+              </span>
+              <span className="font-medium text-red-700">
+                ● A - {t.attendancePage.legendAbsent}
+              </span>
+              <span className="font-medium text-gray-600">
+                ● H - {t.attendancePage.legendHoliday}
+              </span>
+              <span className="text-text-muted">
+                — {t.attendancePage.legendNoRecord}
+              </span>
+            </div>
           </div>
-        </div>
         </LoadingReveal>
       )}
     </section>

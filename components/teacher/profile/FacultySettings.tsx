@@ -8,7 +8,7 @@ interface FacultySettingsProps {
   onSignOut: () => void;
   isSigningOut?: boolean;
 }
-  
+
 export default function FacultySettings({
   onEditProfile,
   onChangePassword,
@@ -18,15 +18,15 @@ export default function FacultySettings({
   return (
     <section className="space-y-4">
       <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
-        <h2 className="text-base font-bold">Taleemi Nizam & Records</h2>
+        <h2 className="text-base font-bold">Madrasa Overview</h2>
         <p className="mt-2 text-sm leading-6 text-text-secondary">
-          Your teaching assignments and attendance records are maintained by the
-          Madrasa administration.
+          Daily classes follow the Madrasa schedule. Please mark your attendance
+          before submitting student attendance for your batch.
         </p>
       </div>
 
       <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
-        <h2 className="text-base font-bold">Faculty Settings</h2>
+        <h2 className="text-base font-bold">Account Settings</h2>
 
         <button
           type="button"
@@ -42,9 +42,7 @@ export default function FacultySettings({
           onClick={onChangePassword}
           className="flex w-full items-center justify-between py-3 text-left"
         >
-          <span className="text-sm font-medium">
-            Change Security PIN / Password
-          </span>
+          <span className="text-sm font-medium">Change Password</span>
           <span className="text-text-muted">→</span>
         </button>
       </div>
@@ -56,7 +54,7 @@ export default function FacultySettings({
         onClick={onSignOut}
         className="w-full rounded-xl border border-red-200 bg-surface py-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
       >
-        Sign Out from Faculty Account
+        Sign Out
       </LoadingButton>
     </section>
   );

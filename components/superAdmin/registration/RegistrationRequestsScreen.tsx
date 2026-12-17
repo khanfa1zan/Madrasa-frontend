@@ -316,7 +316,9 @@ export default function RegistrationRequestsScreen() {
             animate={{ opacity: 1, y: 0 }}
             className="rounded-xl border border-border bg-surface p-8 text-center shadow-sm"
           >
-            <p className="font-semibold text-text-primary">No pending requests</p>
+            <p className="font-semibold text-text-primary">
+              No pending requests
+            </p>
             <p className="mt-1 text-sm text-text-muted">
               New registration requests will appear here.
             </p>

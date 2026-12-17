@@ -2,6 +2,7 @@
 "use client";
 
 import type { Student } from "@/components/teacher/students/StudentScreen";
+import StudentPhotoAvatar from "@/components/teacher/students/StudentPhotoAvatar";
 
 interface StudentSuccessModalProps {
   student: Student;
@@ -12,13 +13,6 @@ export default function StudentSuccessModal({
   student,
   onClose,
 }: StudentSuccessModalProps) {
-  const initials = student.fullName
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
   return (
     <>
       <div className="fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm" />
@@ -31,42 +25,46 @@ export default function StudentSuccessModal({
             </div>
 
             <h2 className="mt-4 text-lg font-bold text-primary">
-              Student Added Successfully!
+              Student Added Successfully
             </h2>
 
             <p className="mt-2 text-sm text-text-muted">
-              {student.fullName} has been added to the student list.
+              {student.fullName} has been added to the batch.
             </p>
           </div>
 
           <div className="space-y-4 rounded-xl bg-surface-muted p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-light font-bold text-primary">
-                {initials}
-              </div>
+              <StudentPhotoAvatar
+                studentId={student.id}
+                fullName={student.fullName}
+                size="md"
+              />
 
               <div>
                 <p className="font-semibold">{student.fullName}</p>
-                <p className="text-xs text-text-muted">
-                  New Admission
-                </p>
+                <p className="text-xs text-text-muted">New Admission</p>
               </div>
             </div>
 
             <div className="space-y-3 border-t border-border pt-3 text-sm">
               <div className="flex justify-between gap-3">
-                <span className="text-text-muted">Roll Number</span>
+                <span className="text-text-muted">Roll No</span>
                 <span className="font-semibold">{student.rollNumber}</span>
               </div>
 
               <div className="flex justify-between gap-3">
-                <span className="text-text-muted">Guardian Phone</span>
-                <span className="font-semibold">{student.parentWhatsApp}</span>
+                <span className="text-text-muted">Guardian WhatsApp</span>
+                <span dir="ltr" className="font-semibold">
+                  {student.parentWhatsApp}
+                </span>
               </div>
 
               <div className="flex justify-between gap-3">
                 <span className="text-text-muted">Gender</span>
-                <span className="font-semibold">{student.gender}</span>
+                <span className="font-semibold">
+                  {student.gender === "BOY" ? "Boy" : "Girl"}
+                </span>
               </div>
 
               <div className="flex justify-between gap-3">
@@ -83,7 +81,7 @@ export default function StudentSuccessModal({
             onClick={onClose}
             className="w-full rounded-xl bg-primary py-3 text-sm font-semibold text-white transition hover:bg-primary-dark"
           >
-            Done / View All Students →
+            Done & View All Students
           </button>
         </div>
       </div>

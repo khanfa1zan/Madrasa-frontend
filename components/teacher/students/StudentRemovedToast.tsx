@@ -17,16 +17,16 @@ export default function StudentRemovedToast({
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">Student removed successfully</p>
+          <p className="text-sm font-semibold">Student removed</p>
           <p className="mt-1 text-xs text-text-muted">
-            {studentName} was removed from the list.
+            {studentName} has been removed from this batch.
           </p>
         </div>
 
         <button
           type="button"
           onClick={onDismiss}
-          aria-label="Dismiss notification"
+          aria-label="Close"
           className="text-lg text-text-muted"
         >
           ×

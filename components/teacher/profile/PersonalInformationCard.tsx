@@ -1,3 +1,4 @@
+"use client";
 
 interface PersonalInformationCardProps {
   fullName: string;
@@ -24,7 +25,7 @@ export default function PersonalInformationCard({
 
         <div>
           <div className="flex items-center gap-2">
-            <p className="text-xs text-text-muted">Phone & WhatsApp</p>
+            <p className="text-xs text-text-muted">Phone / WhatsApp</p>
             <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
               Verified
             </span>
@@ -33,12 +34,12 @@ export default function PersonalInformationCard({
         </div>
 
         <div>
-          <p className="text-xs text-text-muted">Official Email</p>
+          <p className="text-xs text-text-muted">Email Address</p>
           <p className="mt-1 break-all text-sm font-medium">{email}</p>
         </div>
 
         <div>
-          <p className="text-xs text-text-muted">Madrasa Address</p>
+          <p className="text-xs text-text-muted">Madrasa</p>
           <p className="mt-1 text-sm font-medium">{address}</p>
         </div>
       </div>

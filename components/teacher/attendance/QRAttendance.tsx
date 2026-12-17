@@ -6,7 +6,7 @@ import {
   Html5QrcodeCameraScanConfig,
   Html5QrcodeSupportedFormats,
 } from "html5-qrcode";
-import { SwitchCamera } from "lucide-react";
+import { AlertCircle, Check, SwitchCamera } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
 
@@ -364,9 +364,9 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold text-text">QR Scanner</h2>
+          <h2 className="text-lg font-bold text-text">QR Attendance Scanner</h2>
           <p className="mt-0.5 text-sm text-text-muted">
-            Batch {batchId} Attendance
+            Batch #{batchId} · Scan student QR code
           </p>
         </div>
 
@@ -385,7 +385,7 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
               ? "Processing"
               : isScanning
                 ? "Active"
-                : "Starting"}
+                : "Starting..."}
           </span>
         </div>
       </div>
@@ -405,8 +405,8 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
                 role="status"
                 className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-3 shadow-sm"
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-lg font-bold text-green-700">
-                  ✓
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
+                  <Check size={18} strokeWidth={2.5} />
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-green-800">
@@ -422,8 +422,8 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
                 role="alert"
                 className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3 shadow-sm"
               >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-sm font-bold text-red-600">
-                  !
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
+                  <AlertCircle size={17} />
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-red-800">
@@ -441,37 +441,36 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
 
       {/* Scanner Container */}
       <div className="relative overflow-hidden rounded-2xl border-2 border-primary/20 bg-black shadow-lg">
+        {/* Hide html5-qrcode's default white corner borders inside #qr-shaded-region so only our green frame renders */}
         <div
           id="qr-reader"
-          className="relative mx-auto w-full overflow-hidden"
-          style={{ minHeight: "400px" }}
+          className="relative mx-auto min-h-[372px] w-full overflow-hidden sm:min-h-[400px] [&_#qr-shaded-region>div]:!hidden [&_video]:!h-full [&_video]:min-h-[372px] sm:[&_video]:min-h-[400px] [&_video]:!w-full [&_video]:!object-cover"
         />
 
-        {/* Camera Switch Button - Overlay on scanner */}
+        {/* Camera Switch Button - Spaced away from right edge and below scan frame */}
         {cameras.length > 1 && isScanning && (
           <motion.button
             type="button"
             onClick={switchCamera}
             whileTap={{ scale: 0.9 }}
-            className="absolute bottom-4 right-4 z-10 flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-primary shadow-lg backdrop-blur-sm transition hover:bg-white"
+            className="absolute bottom-3.5 right-[max(1.5rem,calc(env(safe-area-inset-right)+1.25rem))] z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-primary shadow-lg backdrop-blur-sm transition hover:bg-white"
             aria-label="Switch camera"
           >
-            <SwitchCamera size={22} strokeWidth={2} />
+            <SwitchCamera size={20} strokeWidth={2} />
           </motion.button>
         )}
 
-        {/* Scanning frame corners */}
+        {/* Single symmetrical green scanning frame corners */}
         {isScanning && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="relative h-72 w-72">
-              {/* Top-left corner */}
-              <div className="absolute left-0 top-0 h-8 w-8 border-l-4 border-t-4 border-primary" />
-              {/* Top-right corner */}
-              <div className="absolute right-0 top-0 h-8 w-8 border-r-4 border-t-4 border-primary" />
-              {/* Bottom-left corner */}
-              <div className="absolute bottom-0 left-0 h-8 w-8 border-b-4 border-l-4 border-primary" />
-              {/* Bottom-right corner */}
-              <div className="absolute bottom-0 right-0 h-8 w-8 border-b-4 border-r-4 border-primary" />
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+            <div
+              className="relative"
+              // style={{ width: `${qrBoxSize}px`, height: `${qrBoxSize}px` }}
+            >
+              <div className="absolute left-0 top-0 h-8 w-8 rounded-tl-sm border-l-4 border-t-4 border-primary" />
+              <div className="absolute right-0 top-0 h-8 w-8 rounded-tr-sm border-r-4 border-t-4 border-primary" />
+              <div className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-sm border-b-4 border-l-4 border-primary" />
+              <div className="absolute bottom-0 right-0 h-8 w-8 rounded-br-sm border-b-4 border-r-4 border-primary" />
             </div>
           </div>
         )}

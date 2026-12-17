@@ -57,10 +57,10 @@ export default function TeacherScreen() {
       <section className="space-y-3">
         <div className="rounded-lg border border-border bg-surface-muted px-3 py-3">
           <h2 className="text-lg font-bold text-primary">
-            Assalam o Alaikum, {user?.fullName ?? "Teacher"} Hazrat
+            Assalamu Alaikum, {user?.fullName || "Teacher"}
           </h2>
           <p className="mt-1 text-sm text-text-secondary">
-            {batches.length} Assigned Batches
+            {batches.length} assigned {batches.length === 1 ? "batch" : "batches"}
           </p>
         </div>
 
@@ -72,7 +72,7 @@ export default function TeacherScreen() {
 
         {!error && batches.length === 0 && (
           <p className="rounded-lg border border-border bg-surface p-4 text-center text-sm text-text-secondary">
-            No batches assigned to you.
+            No assigned batches found.
           </p>
         )}
 
@@ -87,13 +87,15 @@ export default function TeacherScreen() {
               <div>
                 <h3 className="text-base font-bold">{batch.batchName}</h3>
 
-                <p className="mt-1 text-xs font-semibold">
+                <p className="mt-1 w-fit text-xs font-semibold">
                   {formatTime(batch.startTime)} – {formatTime(batch.endTime)}
                 </p>
               </div>
 
               <div className="mt-3 flex items-center justify-end border-t border-border pt-2">
-                <span className="text-xs font-bold text-primary">Open →</span>
+                <span className="text-xs font-bold text-primary">
+                  Open <span className="inline-block">→</span>
+                </span>
               </div>
             </Link>
           ))}

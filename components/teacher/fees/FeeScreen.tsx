@@ -229,22 +229,16 @@ export default function FeesScreen() {
         className="space-y-4"
       >
         <div>
-          <h1 className="text-2xl font-semibold">Fees Records</h1>
-          <p className="mt-1 text-sm text-text-muted">
-            Manage and track monthly student fees
-          </p>
+          <h1 className="text-2xl font-semibold">Monthly Fees</h1>
         </div>
 
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <p className="text-sm font-semibold">Fee month</p>
-              <p className="mt-1 text-xs text-text-muted">
-                Select a month to view its fee records
-              </p>
+              <p className="text-sm font-semibold">Select Month</p>
             </div>
             <span className="rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
-              ₹{MONTHLY_FEE} / month
+              ₹{MONTHLY_FEE}
             </span>
           </div>
 
@@ -303,7 +297,7 @@ export default function FeesScreen() {
         <LoadingReveal>
           {!error && students.length === 0 && (
             <p className="py-8 text-center text-sm text-text-muted">
-              No fee records found for this batch and month.
+              No fee records found.
             </p>
           )}
 

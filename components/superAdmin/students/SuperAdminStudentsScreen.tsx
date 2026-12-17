@@ -16,7 +16,7 @@ import type { AddStudentData } from "@/components/teacher/students/AddStudentMod
 import StudentSuccessModal from "@/components/teacher/students/StudentSuccessModal";
 import StudentRemovedToast from "@/components/teacher/students/StudentRemovedToast";
 import StudentUpdatedToast from "@/components/teacher/students/StudentUpdatedToast";
-import SuperAdminBottomNav from "../layout/SuperAdminBottomNav";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 interface Batch {
   id: number;
@@ -54,6 +54,7 @@ interface PendingStudentUpload {
 }
 
 export default function SuperAdminStudentsScreen() {
+  const { t } = useLanguage();
   const pendingStudentRef = useRef<PendingStudentUpload | null>(null);
 
   const searchParams = useSearchParams();
@@ -92,7 +93,7 @@ export default function SuperAdminStudentsScreen() {
 
         if (!active) return;
 
-        setBatches(response);
+        setBatches(response.filter((batch) => batch.isActive));
       } catch (err) {
         if (!active) return;
 
@@ -447,20 +448,12 @@ export default function SuperAdminStudentsScreen() {
     );
   });
 
-  const navigation = [
-    { label: "Overview", href: "/super-admin" },
-    { label: "Batches", href: "/super-admin/batches" },
-    { label: "Students", href: "/super-admin/students" },
-    { label: "Attendance", href: "/super-admin/attendance" },
-    { label: "Fees", href: "/super-admin/fees" },
-  ];
-
   return (
     <section className="space-y-5 fix pb-24">
       <div>
-        <h1 className="text-2xl font-semibold">All Students</h1>
+        <h1 className="text-2xl font-semibold">{t.studentsPage.title}</h1>
         <p className="mt-1 text-sm text-text-muted">
-          View and manage students across all batches.
+          {t.studentsPage.superAdminSubtitle}
         </p>
       </div>
 
@@ -468,7 +461,7 @@ export default function SuperAdminStudentsScreen() {
       {!loadingBatches && batches.length > 0 && (
         <div className="space-y-2">
           <label htmlFor="student-batch" className="text-sm font-medium">
-            Select Batch
+            {t.common.selectBatch}
           </label>
 
           <select
@@ -490,17 +483,17 @@ export default function SuperAdminStudentsScreen() {
         <div
           role="status"
           aria-busy="true"
-          aria-label="Loading batches..."
+          aria-label={t.common.loading}
           className="space-y-2"
         >
-          <span className="sr-only">Loading batches...</span>
+          <span className="sr-only">{t.common.loading}</span>
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-12 w-full rounded-xl" />
         </div>
       )}
 
       {!loadingBatches && batches.length === 0 && !error && (
-        <p className="text-sm text-text-muted">No batches found.</p>
+        <p className="text-sm text-text-muted">{t.common.noBatchesFound}</p>
       )}
 
       {error && <p className="text-sm text-red-500">{error}</p>}
@@ -511,6 +504,7 @@ export default function SuperAdminStudentsScreen() {
         selectedBatchId !== null && (
           <LoadingReveal>
             <StudentList
+              displayMode="superAdmin"
               students={filteredStudents}
               search={search}
               onSearchChange={setSearch}

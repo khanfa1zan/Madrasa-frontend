@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { CalendarDays, Users } from "lucide-react";
 import { apiRequest, ApiError } from "@/lib/api/api-client";
 import LoadingButton from "@/components/ui/LoadingButton";
 import {
@@ -8,6 +9,7 @@ import {
   LoadingReveal,
   TableSkeleton,
 } from "@/components/ui/Skeleton";
+import { useLanguage } from "@/providers/LanguageProvider";
 import { useToast } from "@/providers/ToastProvider";
 
 type AttendanceStatus = "PRESENT" | "ABSENT" | null;
@@ -66,6 +68,7 @@ function isSunday(date: string): boolean {
 }
 
 export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
+  const { language, t } = useLanguage();
   const { showToast } = useToast();
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,6 +81,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [selectedIssues, setSelectedIssues] = useState<string[]>([]);
+
   const [formattedDate, setFormattedDate] = useState("");
   const [formattedDay, setFormattedDay] = useState("");
 
@@ -121,9 +125,10 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
       setStudents(mappedStudents);
 
       const date = new Date();
+      const locale = language === "ur" ? "ur-PK" : "en-GB";
 
       setFormattedDate(
-        date.toLocaleDateString("en-GB", {
+        date.toLocaleDateString(locale, {
           day: "numeric",
           month: "long",
           year: "numeric",
@@ -131,7 +136,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
       );
 
       setFormattedDay(
-        date.toLocaleDateString("en-US", {
+        date.toLocaleDateString(language === "ur" ? "ur-PK" : "en-US", {
           weekday: "long",
         }),
       );
@@ -140,7 +145,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
     } finally {
       setLoading(false);
     }
-  }, [batchId]);
+  }, [batchId, language]);
 
   useEffect(() => {
     loadAttendance();
@@ -329,12 +334,12 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
     return (
       <div className="rounded-2xl border border-border bg-surface p-6 text-center">
         <p className="text-sm text-red-600">{error}</p>
-        <button
-          onClick={loadAttendance}
-          className="mt-4 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-white"
-        >
-          Retry
-        </button>
+          <button
+            onClick={loadAttendance}
+            className="mt-4 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-white"
+          >
+            {t.common.retry}
+          </button>
       </div>
     );
   }
@@ -342,36 +347,67 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
   return (
     <LoadingReveal>
       <section className="space-y-4">
-        <div className="inline-flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-primary-light text-primary">
-            ♟
-          </span>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex items-center gap-3.5 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
+              <CalendarDays size={20} />
+            </span>
 
-          <div>
-            <p className="text-sm font-bold">Batch {batchId}</p>
-            <p className="text-xs text-text-secondary">
-              Total Students: {students.length}
-            </p>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-text-muted">
+                {t.attendancePage.todaysDateDay}
+              </p>
+              <h2 className="mt-0.5 text-base font-bold text-text-primary">
+                {formattedDate}
+              </h2>
+              <p className="text-xs font-medium text-primary">{formattedDay}</p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-4 rounded-2xl bg-surface p-5 shadow-sm">
-          <div className="flex size-14 items-center justify-center rounded-xl bg-primary-light text-2xl text-primary">
-            ▣
-          </div>
+          <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-surface p-3 shadow-sm">
+            <div className="flex flex-col justify-center rounded-xl bg-surface-muted/70 px-3 py-2.5">
+              <p className="flex items-center gap-1 text-[11px] font-medium text-text-muted">
+                <Users size={12} className="text-primary" />
+                {t.attendancePage.totalStudentsMetric}
+              </p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-text-primary">
+                {students.length}
+              </p>
+            </div>
 
-          <div>
-            <p className="text-xs font-bold text-text-muted">
-              TODAY&apos;S DATE & DAY
-            </p>
-            <h2 className="mt-1 text-lg font-bold">{formattedDate}</h2>
-            <p className="text-sm text-primary">{formattedDay}</p>
+            <div className="flex flex-col justify-center rounded-xl bg-emerald-50/80 px-3 py-2.5">
+              <p className="text-[11px] font-medium text-primary-dark">
+                {t.attendancePage.presentMetric}
+              </p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-primary">
+                {
+                  students.filter(
+                    (student) =>
+                      student.alreadyMarked && student.status === "PRESENT",
+                  ).length
+                }
+              </p>
+            </div>
+
+            <div className="flex flex-col justify-center rounded-xl bg-rose-50/80 px-3 py-2.5">
+              <p className="text-[11px] font-medium text-rose-700">
+                {t.attendancePage.absentMetric}
+              </p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-rose-600">
+                {
+                  students.filter(
+                    (student) =>
+                      student.alreadyMarked && student.status === "ABSENT",
+                  ).length
+                }
+              </p>
+            </div>
           </div>
         </div>
 
         {holiday && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-800">
-            Sunday is a holiday. Student attendance cannot be marked today.
+            {t.attendancePage.sundayHolidayBanner}
           </div>
         )}
 
@@ -391,31 +427,35 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search student name..."
+            placeholder={t.attendancePage.searchStudentPlaceholder}
             className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 py-3 text-sm outline-none focus:border-primary"
           />
 
           <select
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
-            className="w-28 rounded-xl border border-border bg-surface px-2 text-sm outline-none focus:border-primary"
+            className="w-32 rounded-xl border border-border bg-surface px-2 text-sm outline-none focus:border-primary"
           >
-            <option value="ALL">All</option>
-            <option value="PRESENT">Present</option>
-            <option value="ABSENT">Absent</option>
-            <option value="UNIFORM">Uniform Issue</option>
+            <option value="ALL">{t.attendancePage.filterAll}</option>
+            <option value="PRESENT">{t.attendancePage.filterPresent}</option>
+            <option value="ABSENT">{t.attendancePage.filterAbsent}</option>
+            <option value="UNIFORM">{t.attendancePage.filterUniform}</option>
           </select>
         </div>
 
         <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-          <table className="w-full min-w-[560px] text-left">
+          <table className="w-full min-w-[560px] text-start">
             <thead className="bg-[#F0FAF5]">
               <tr className="text-xs font-bold">
-                <th className="px-3 py-5">Name</th>
-                <th className="px-2 py-5 text-center text-primary">Present</th>
-                <th className="px-2 py-5 text-center text-rose-600">Absent</th>
+                <th className="px-3 py-5">{t.attendancePage.colName}</th>
+                <th className="px-2 py-5 text-center text-primary">
+                  {t.attendancePage.colPresent}
+                </th>
+                <th className="px-2 py-5 text-center text-rose-600">
+                  {t.attendancePage.colAbsent}
+                </th>
                 <th className="px-2 py-5 text-center text-amber-700">
-                  Uniform Issue
+                  {t.attendancePage.colUniformIssue}
                 </th>
               </tr>
             </thead>
@@ -428,13 +468,14 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
                     {student.uniformIssues.length > 0 && (
                       <p className="mt-1 text-[10px] font-semibold text-amber-700">
-                        Missing: {student.uniformIssues.join(", ")}
+                        {t.attendancePage.missingPrefix}{" "}
+                        {student.uniformIssues.join(", ")}
                       </p>
                     )}
 
                     {student.alreadyMarked && (
                       <p className="mt-1 text-[10px] font-semibold text-text-muted">
-                        Already submitted
+                        {t.attendancePage.alreadySubmitted}
                       </p>
                     )}
                   </td>
@@ -490,7 +531,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
           {filteredStudents.length === 0 && (
             <p className="p-6 text-center text-sm text-text-muted">
-              No students found.
+              {t.studentsPage.noStudentsFound}
             </p>
           )}
         </div>
@@ -499,15 +540,15 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
           type="button"
           onClick={submitAttendance}
           isLoading={submitting}
-          loadingText="Submitting..."
+          loadingText={t.common.submitting}
           disabled={holiday || !canSubmit}
           className="w-full rounded-2xl bg-primary px-4 py-5 text-base font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {holiday
-            ? "Sunday Holiday — Attendance Unavailable"
+            ? t.attendancePage.sundayUnavailableButton
             : pendingCount === 0
-              ? "✓ Attendance Already Submitted"
-              : "✓ Submit Batch Attendance"}
+              ? `✓ ${t.attendancePage.attendanceAlreadySubmitted}`
+              : `✓ ${t.attendancePage.submitBatchAttendance}`}
         </LoadingButton>
 
         {selectedStudent && (
@@ -515,7 +556,9 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
             <div className="w-full max-w-md rounded-2xl bg-surface p-5 shadow-xl">
               <div className="flex items-start justify-between">
                 <div>
-                  <h2 className="text-lg font-bold">Uniform Issues</h2>
+                  <h2 className="text-lg font-bold">
+                    {t.attendancePage.uniformModalTitle}
+                  </h2>
                   <p className="mt-1 text-sm text-text-secondary">
                     {selectedStudent.name}
                   </p>
@@ -524,14 +567,14 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
                 <button
                   onClick={() => setSelectedStudent(null)}
                   className="text-xl text-text-muted"
-                  aria-label="Close popup"
+                  aria-label={t.common.close}
                 >
                   ×
                 </button>
               </div>
 
               <p className="mb-3 mt-5 text-sm font-semibold">
-                Select missing uniform items
+                {t.attendancePage.selectMissingUniform}
               </p>
 
               <div className="space-y-3">
@@ -562,14 +605,14 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
                   }}
                   className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
 
                 <button
                   onClick={saveUniformIssues}
                   className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-white"
                 >
-                  Save
+                  {t.common.save}
                 </button>
               </div>
             </div>
