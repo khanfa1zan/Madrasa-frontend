@@ -1,7 +1,6 @@
 "use client";
 
 import { QRCodeSVG } from "qrcode.react";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 interface StudentQRCodeProps {
   qrToken: string;
@@ -12,11 +11,9 @@ export default function StudentQRCode({
   qrToken,
   studentName,
 }: StudentQRCodeProps) {
-  const { t } = useLanguage();
-
   if (!qrToken) {
     return (
-      <p className="text-sm text-red-600">{t.studentsPage.qrUnavailableMsg}</p>
+      <p className="text-sm text-red-600">QR code is unavailable for this student.</p>
     );
   }
 
@@ -26,9 +23,7 @@ export default function StudentQRCode({
 
       <p className="text-sm font-semibold text-gray-900">{studentName}</p>
 
-      <p className="text-xs text-gray-500">
-        {t.studentsPage.studentAttendanceQr}
-      </p>
+      <p className="text-xs text-gray-500">Student Attendance QR Code</p>
     </div>
   );
 }

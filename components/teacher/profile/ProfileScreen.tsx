@@ -15,7 +15,6 @@ import { apiRequest } from "@/lib/api/api-client";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { useAppDispatch } from "@/lib/store/hooks";
 import { logoutUser } from "@/lib/store/features/auth/authThunks";
-import { useLanguage } from "@/providers/LanguageProvider";
 import { usePageTransition } from "@/providers/PageTransitionProvider";
 
 function getCurrentMonth() {
@@ -31,7 +30,6 @@ interface UserProfile {
 }
 
 export default function ProfileScreen() {
-  const { t } = useLanguage();
   const [month, setMonth] = useState(getCurrentMonth());
   const [batches, setBatches] = useState<Batch[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
@@ -153,11 +151,9 @@ export default function ProfileScreen() {
     <div className="space-y-6 pb-6">
       <ProfileIdentityCard
         teacherName={
-          isLoadingProfile
-            ? t.common.loading
-            : (profile?.fullName ?? t.common.teacherRole)
+          isLoadingProfile ? "Loading..." : (profile?.fullName ?? "Teacher")
         }
-        designation={t.profilePage.designation}
+        designation="Teacher"
         teacherId={
           profile ? `MT-${String(profile.id).padStart(3, "0")}` : "—"
         }
@@ -179,10 +175,10 @@ export default function ProfileScreen() {
       />
 
       <PersonalInformationCard
-        fullName={profile?.fullName ?? t.common.loading}
+        fullName={profile?.fullName ?? "Loading..."}
         phone="—"
-        email={profile?.email ?? t.common.loading}
-        address={t.common.madrasaName}
+        email={profile?.email ?? "Loading..."}
+        address="Madrasa Management"
       />
 
       <FacultySettings

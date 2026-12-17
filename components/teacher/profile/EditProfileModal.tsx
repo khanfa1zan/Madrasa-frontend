@@ -5,7 +5,6 @@ import { apiRequest } from "@/lib/api/api-client";
 import LoadingButton from "@/components/ui/LoadingButton";
 import { useAppDispatch } from "@/lib/store/hooks";
 import { updateUserProfileName } from "@/lib/store/features/auth/authSlice";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 interface UserProfile {
   id: number;
@@ -25,7 +24,6 @@ export default function EditProfileModal({
   onClose,
   onUpdated,
 }: EditProfileModalProps) {
-  const { t } = useLanguage();
   const dispatch = useAppDispatch();
   const [fullName, setFullName] = useState(profile.fullName);
   const [email, setEmail] = useState(profile.email);
@@ -71,14 +69,14 @@ export default function EditProfileModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-xl">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">{t.profilePage.editProfileTitle}</h2>
+          <h2 className="text-lg font-bold">Edit Profile</h2>
 
           <button
             type="button"
             onClick={onClose}
             disabled={isSaving}
             className="text-xl text-text-muted disabled:opacity-50"
-            aria-label={t.common.close}
+            aria-label="Close"
           >
             &times;
           </button>
@@ -87,7 +85,7 @@ export default function EditProfileModal({
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
             <label className="mb-1 block text-sm font-medium">
-              {t.profilePage.fullName}
+              Full Name
             </label>
             <input
               type="text"
@@ -101,7 +99,7 @@ export default function EditProfileModal({
 
           <div>
             <label className="mb-1 block text-sm font-medium">
-              {t.auth.emailAddress}
+              Email Address
             </label>
             <input
               type="email"
@@ -122,16 +120,16 @@ export default function EditProfileModal({
               disabled={isSaving}
               className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold disabled:opacity-50"
             >
-              {t.common.cancel}
+              Cancel
             </button>
 
             <LoadingButton
               type="submit"
               isLoading={isSaving}
-              loadingText={t.common.saving}
+              loadingText="Saving..."
               className="flex-1 rounded-xl bg-[#0F5A3E] py-3 text-sm font-semibold text-white disabled:opacity-60"
             >
-              {t.common.saveChanges}
+              Save Changes
             </LoadingButton>
           </div>
         </form>

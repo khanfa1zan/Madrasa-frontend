@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/Skeleton";
 import Spinner from "@/components/ui/Spinner";
 import { useToast } from "@/providers/ToastProvider";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 import FeesList, { type FeeStudent } from "@/components/teacher/fees/FeesList";
 import MarkPaidModal, {
@@ -71,8 +70,8 @@ function toFeeMonth(month: string) {
   return `${month}-01`;
 }
 
-function formatMonth(date: string, locale: string) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString(locale, {
+function formatMonth(date: string) {
+  return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
     month: "long",
     year: "numeric",
   });
@@ -90,8 +89,6 @@ function formatCurrency(amount: number) {
 }
 
 export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
-  const { language, t } = useLanguage();
-  const locale = language === "ur" ? "ur-PK" : "en-IN";
   const { showToast } = useToast();
 
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth);
@@ -139,7 +136,7 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
               arrears.map((item) => ({
                 id: item.id,
                 feeMonth: item.feeMonth,
-                label: formatMonth(item.feeMonth, locale),
+                label: formatMonth(item.feeMonth),
               })),
             ] as const;
           }),
@@ -191,7 +188,7 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
     return () => {
       active = false;
     };
-  }, [batchId, feeMonth, locale]);
+  }, [batchId, feeMonth]);
 
   async function handleConfirmPayment(selectedMonths: FeeMonth[]) {
     if (!selectedStudent || selectedMonths.length === 0) return;
@@ -274,17 +271,17 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
   const financialCards = summary
     ? [
         {
-          label: t.overview.expectedRevenue,
+          label: "Expected Revenue",
           amount: summary.totalExpectedAmount,
           style: "border-emerald-100 bg-emerald-50 text-emerald-800",
         },
         {
-          label: t.overview.collectedAmount,
+          label: "Collected Amount",
           amount: summary.totalPaidAmount,
           style: "border-blue-100 bg-blue-50 text-blue-800",
         },
         {
-          label: t.overview.outstandingAmount,
+          label: "Outstanding Amount",
           amount: summary.totalOverdueAmount,
           style: "border-rose-100 bg-rose-50 text-rose-800",
         },
@@ -299,31 +296,28 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
             href="/super-admin"
             className="text-sm font-medium text-primary"
           >
-            <span className="inline-block rtl:rotate-180">←</span>{" "}
-            {t.nav.overview}
+            ← Back to Overview
           </Link>
 
           <h1 className="mt-3 text-xl font-bold text-text-primary">
-            {t.feesPage.title}
+            Batch Fees
           </h1>
           <p className="mt-1 text-xs text-text-muted">
-            {t.overview.financialOverview}
+            Financial summary and student fee records
           </p>
         </div>
 
         <section className="space-y-3">
           <div>
             <h2 className="text-base font-bold text-text-primary">
-              {t.overview.financialOverview}
+              Financial Summary
             </h2>
             <div className="mt-1 flex items-center gap-2">
-              <p className="text-xs text-text-muted">
-                {formatMonth(feeMonth, locale)}
-              </p>
+              <p className="text-xs text-text-muted">{formatMonth(feeMonth)}</p>
               {loading && summary && (
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
                   <Spinner size="xs" />
-                  {t.common.updating}
+                  Updating...
                 </span>
               )}
             </div>
@@ -333,10 +327,10 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
             <div
               role="status"
               aria-busy="true"
-              aria-label={t.common.loading}
+              aria-label="Loading financial summary..."
               className="grid grid-cols-2 gap-3"
             >
-              <span className="sr-only">{t.common.loading}</span>
+              <span className="sr-only">Loading financial summary...</span>
               {[1, 2, 3].map((item) => (
                 <Skeleton key={item} className="h-24 rounded-xl" />
               ))}
@@ -364,29 +358,35 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
         <section className="space-y-5">
           <div>
             <h2 className="text-lg font-bold text-text-primary">
-              {t.feesPage.title}
+              Fees Records
             </h2>
+            <p className="mt-1 text-sm text-text-muted">
+              Manage and track monthly student fees
+            </p>
           </div>
 
           <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <p className="text-sm font-semibold">{t.attendancePage.selectMonth}</p>
+                <p className="text-sm font-semibold">Fee month</p>
+                <p className="mt-1 text-xs text-text-muted">
+                  Select a month to view its fee records
+                </p>
               </div>
               <span className="rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
-                ₹{MONTHLY_FEE}
+                ₹{MONTHLY_FEE} / month
               </span>
             </div>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                aria-label={t.overview.previousMonth}
+                aria-label="Previous month"
                 onClick={() => {
                   setSelectedStudent(null);
                   setSelectedMonth((month) => changeMonth(month, -1));
                 }}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-xl transition hover:bg-surface-muted rtl:rotate-180"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-xl transition hover:bg-surface-muted"
               >
                 ‹
               </button>
@@ -404,19 +404,19 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
 
               <button
                 type="button"
-                aria-label={t.overview.nextMonth}
+                aria-label="Next month"
                 onClick={() => {
                   setSelectedStudent(null);
                   setSelectedMonth((month) => changeMonth(month, 1));
                 }}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-xl transition hover:bg-surface-muted rtl:rotate-180"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-xl transition hover:bg-surface-muted"
               >
                 ›
               </button>
             </div>
 
             <p className="mt-3 text-center text-sm font-semibold text-primary">
-              {formatMonth(feeMonth, locale)}
+              {formatMonth(feeMonth)}
             </p>
           </div>
         </section>
@@ -433,7 +433,7 @@ export default function SuperAdminBatchFeesScreen({ batchId }: Props) {
           <LoadingReveal>
             {!error && students.length === 0 && (
               <p className="py-8 text-center text-sm text-text-muted">
-                {t.feesPage.noFeeRecords}
+                No fee records found for this batch and month.
               </p>
             )}
 

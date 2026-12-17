@@ -3,9 +3,7 @@
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { GoogleLogin } from "@react-oauth/google";
-import LanguageToggle from "@/components/ui/LanguageToggle";
 import LoadingButton from "@/components/ui/LoadingButton";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 export interface LoginViewProps {
   email: string;
@@ -32,34 +30,25 @@ export default function LoginView({
   onSubmit,
   onGoogleSuccess,
 }: LoginViewProps) {
-  const { t } = useLanguage();
-
   return (
     <main className="min-h-screen flex justify-center bg-background px-4 py-3">
       <div className="w-full max-w-[440px]">
         <header className="flex items-center justify-between rounded-xl bg-primary px-4 py-4 text-white shadow-sm">
           <div>
-            <h1 className="text-base font-semibold">{t.common.madrasaName}</h1>
-            <p className="mt-1 text-xs text-primary-light">
-              {t.common.teacherPortal}
-            </p>
+            <h1 className="text-base font-semibold">Madrasa-e-Taiba</h1>
+            <p className="mt-1 text-xs text-primary-light">Teacher Portal</p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <LanguageToggle variant="dark" />
-            <span className="rounded-full bg-white/15 px-3 py-1 text-[10px] font-semibold tracking-wide">
-              {t.auth.signInBadge}
-            </span>
-          </div>
+          <span className="rounded-full bg-white/15 px-3 py-1 text-[10px] font-semibold tracking-wide">
+            SIGN IN
+          </span>
         </header>
 
         <section className="mt-4 rounded-xl bg-surface p-5 shadow-sm">
-          <h2 className="text-base text-center font-semibold">
-            {t.auth.signInTitle}
-          </h2>
+          <h2 className="text-base text-center font-semibold">Sign In</h2>
 
           <p className="mt-1 text-xs text-center text-text-secondary">
-            {t.auth.welcomeBack}
+            Welcome back! Please enter your details.
           </p>
 
           {/* Google Login */}
@@ -86,7 +75,7 @@ export default function LoginView({
           <div className="my-5 flex items-center gap-3">
             <div className="h-px flex-1 bg-border" />
             <span className="text-xs font-medium text-text-muted">
-              {t.auth.orSignInEmail}
+              OR SIGN IN WITH EMAIL
             </span>
             <div className="h-px flex-1 bg-border" />
           </div>
@@ -97,7 +86,7 @@ export default function LoginView({
                 htmlFor="email"
                 className="mb-1 block text-xs font-medium text-text-secondary"
               >
-                {t.auth.emailAddress}
+                Email Address
               </label>
 
               <input
@@ -105,7 +94,7 @@ export default function LoginView({
                 type="email"
                 value={email}
                 onChange={(event) => onEmailChange(event.target.value)}
-                placeholder={t.auth.emailPlaceholder}
+                placeholder="Enter your email address"
                 autoComplete="email"
                 required
                 disabled={isLoading}
@@ -118,7 +107,7 @@ export default function LoginView({
                 htmlFor="password"
                 className="mb-1 block text-xs font-medium text-text-secondary"
               >
-                {t.auth.password}
+                Password
               </label>
 
               <div className="flex items-center rounded-lg border border-border bg-surface-muted focus-within:border-primary">
@@ -127,7 +116,7 @@ export default function LoginView({
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(event) => onPasswordChange(event.target.value)}
-                  placeholder={t.auth.passwordPlaceholder}
+                  placeholder="Enter your password"
                   autoComplete="current-password"
                   required
                   disabled={isLoading}
@@ -139,7 +128,7 @@ export default function LoginView({
                   onClick={onToggleShowPassword}
                   className="px-3 text-xs font-medium text-text-muted"
                 >
-                  {showPassword ? t.auth.hide : t.auth.show}
+                  {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
               <div className="mt-2 flex justify-end">
@@ -147,7 +136,7 @@ export default function LoginView({
                   href="/forgot-password"
                   className="text-xs font-semibold text-primary hover:underline"
                 >
-                  {t.auth.forgotPassword}
+                  Forgot Password?
                 </Link>
               </div>
             </div>
@@ -164,21 +153,20 @@ export default function LoginView({
             <LoadingButton
               type="submit"
               isLoading={isLoading}
-              loadingText={t.auth.signingIn}
+              loadingText="Signing in..."
               className="w-full rounded-lg bg-primary py-3 text-sm font-semibold text-white transition hover:bg-primary-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {t.auth.signInButton}{" "}
-              <span className="inline-block rtl:rotate-180">→</span>
+              Sign In →
             </LoadingButton>
           </form>
 
           <p className="mt-6 text-center text-sm text-text-secondary">
-            {t.auth.noAccount}{" "}
+            Don&apos;t have an account?{" "}
             <Link
               href="/register"
               className="font-semibold text-primary hover:underline"
             >
-              {t.auth.signUp}
+              Sign up
             </Link>
           </p>
         </section>

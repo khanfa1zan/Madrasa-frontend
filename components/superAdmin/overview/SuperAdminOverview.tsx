@@ -19,7 +19,6 @@ import Spinner from "@/components/ui/Spinner";
 import SuperAdminBottomNav from "../layout/SuperAdminBottomNav";
 import AnimatedNumber from "./AnimatedNumber";
 import MonthPicker from "./MonthPicker";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 interface Batch {
   id: number;
@@ -53,17 +52,15 @@ function formatCurrency(amount: number) {
   return `₹${amount.toLocaleString("en-IN")}`;
 }
 
-function formatMonth(month: string, locale: string) {
+function formatMonth(month: string) {
   const [year, monthNumber] = month.split("-").map(Number);
-  return new Date(year, monthNumber - 1).toLocaleDateString(locale, {
+  return new Date(year, monthNumber - 1).toLocaleDateString("en-IN", {
     month: "long",
     year: "numeric",
   });
 }
 
 export default function SuperAdminOverview() {
-  const { language, t } = useLanguage();
-  const locale = language === "ur" ? "ur-PK" : "en-IN";
   const shouldReduceMotion = useReducedMotion();
 
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth);
@@ -132,7 +129,7 @@ export default function SuperAdminOverview() {
   const financialCards = overall
     ? [
         {
-          label: t.overview.expectedRevenue,
+          label: "Expected Revenue",
           amount: overall.totalExpectedAmount,
           Icon: Wallet,
           cardStyle: "bg-emerald-50/80 border-emerald-200/70 text-emerald-900",
@@ -140,7 +137,7 @@ export default function SuperAdminOverview() {
           amountStyle: "text-[#0A452E]",
         },
         {
-          label: t.overview.collectedAmount,
+          label: "Collected Amount",
           amount: overall.totalPaidAmount,
           Icon: IndianRupee,
           cardStyle: "bg-sky-50/80 border-sky-200/70 text-sky-900",
@@ -148,7 +145,7 @@ export default function SuperAdminOverview() {
           amountStyle: "text-sky-800",
         },
         {
-          label: t.overview.outstandingAmount,
+          label: "Outstanding Amount",
           amount: overall.totalOverdueAmount,
           Icon: AlertCircle,
           cardStyle: "bg-rose-50/80 border-rose-200/70 text-rose-900",
@@ -156,7 +153,7 @@ export default function SuperAdminOverview() {
           amountStyle: "text-rose-700",
         },
         {
-          label: t.overview.collectionRate,
+          label: "Collection Rate",
           amount: collectionRate,
           Icon: TrendingUp,
           cardStyle: "bg-violet-50/80 border-violet-200/70 text-violet-900",
@@ -170,12 +167,12 @@ export default function SuperAdminOverview() {
   const statCards = overall
     ? [
         {
-          label: t.overview.totalStudents,
+          label: "Total Students",
           value: overall.totalStudents,
           Icon: Users,
         },
         {
-          label: t.overview.totalBatches,
+          label: "Total Batches",
           value: batches.length,
           Icon: Layers,
         },
@@ -244,13 +241,13 @@ export default function SuperAdminOverview() {
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <h1 className="text-lg font-bold tracking-tight text-text-primary">
-                        {t.overview.financialOverview}
+                        Financial Overview
                       </h1>
 
                       {loading && (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0F5A3E]/10 px-2.5 py-1 text-[11px] font-semibold text-[#0F5A3E]">
                           <Spinner size="xs" />
-                          {t.common.updating}
+                          Updating...
                         </span>
                       )}
                     </div>
@@ -261,9 +258,9 @@ export default function SuperAdminOverview() {
                     />
 
                     <p className="px-0.5 text-xs text-text-muted">
-                      {t.overview.showingRecordsFor}{" "}
+                      Showing records for{" "}
                       <span className="font-medium text-text-secondary">
-                        {formatMonth(selectedMonth, locale)}
+                        {formatMonth(selectedMonth)}
                       </span>
                     </p>
                   </div>
@@ -321,13 +318,11 @@ export default function SuperAdminOverview() {
                 <section className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-base font-bold tracking-tight text-text-primary">
-                      {t.overview.batchWiseCollection}
+                      Batch-wise Collection
                     </h2>
                     <span className="text-xs font-medium text-text-muted">
                       {batches.length}{" "}
-                      {batches.length === 1
-                        ? t.common.batch
-                        : t.common.batches}
+                      {batches.length === 1 ? "Batch" : "Batches"}
                     </span>
                   </div>
 
@@ -397,8 +392,7 @@ export default function SuperAdminOverview() {
 
                                 <div className="mt-1 flex items-center justify-between gap-2">
                                   <p className="text-[11px] font-medium text-text-muted">
-                                    {batch.financial.totalStudents}{" "}
-                                    {t.common.students}
+                                    {batch.financial.totalStudents} Students
                                   </p>
                                   <p className="text-[11px] font-bold tabular-nums text-[#0F5A3E]">
                                     {rate}%
@@ -425,7 +419,7 @@ export default function SuperAdminOverview() {
                                 </div>
                               </div>
 
-                              <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F5A3E] rtl:rotate-180" />
+                              <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F5A3E]" />
                             </div>
                           </Link>
                         </motion.div>
@@ -435,7 +429,7 @@ export default function SuperAdminOverview() {
 
                   {batches.length === 0 && (
                     <p className="rounded-2xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
-                      {t.common.noBatchesFound}
+                      No batches found.
                     </p>
                   )}
                 </section>

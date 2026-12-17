@@ -14,7 +14,6 @@ import { useToast } from "@/providers/ToastProvider";
 import CreateBatchModal from "./modals/CreateBatchModal";
 import EditBatchModal from "./modals/EditBatchModal";
 import DeleteBatchModal from "./modals/DeleteBatchModal";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 interface BatchTeacher {
   id: number;
@@ -42,8 +41,6 @@ function formatTime(time: string) {
 }
 
 export default function SuperAdminBatchesScreen() {
-  const { language, t } = useLanguage();
-  const locale = language === "ur" ? "ur-PK" : "en-IN";
   const { showToast } = useToast();
 
   const [batches, setBatches] = useState<Batch[]>([]);
@@ -139,10 +136,10 @@ export default function SuperAdminBatchesScreen() {
         <section className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-text-primary">
-              {t.batchesPage.title}
+              Batch Management
             </h1>
             <p className="mt-1 text-xs text-text-muted">
-              {t.batchesPage.subtitle}
+              Manage batches, teachers and students.
             </p>
           </div>
 
@@ -151,15 +148,13 @@ export default function SuperAdminBatchesScreen() {
             onClick={() => setShowCreateModal(true)}
             className="shrink-0 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
           >
-            {t.batchesPage.createBatch}
+            + Create Batch
           </button>
         </section>
 
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-xl border border-border bg-surface p-3 shadow-sm">
-            <p className="text-xs text-text-muted">
-              {t.batchesPage.totalBatches}
-            </p>
+            <p className="text-xs text-text-muted">Total Batches</p>
             {loading && batches.length === 0 ? (
               <Skeleton className="mt-1.5 h-7 w-12" />
             ) : (
@@ -170,9 +165,7 @@ export default function SuperAdminBatchesScreen() {
           </div>
 
           <div className="rounded-xl border border-border bg-surface p-3 shadow-sm">
-            <p className="text-xs text-text-muted">
-              {t.batchesPage.activeBatches}
-            </p>
+            <p className="text-xs text-text-muted">Active Batches</p>
             {loading && batches.length === 0 ? (
               <Skeleton className="mt-1.5 h-7 w-12" />
             ) : (
@@ -187,7 +180,7 @@ export default function SuperAdminBatchesScreen() {
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder={t.batchesPage.searchPlaceholder}
+          placeholder="Search batches..."
           className="h-11 w-full rounded-xl border border-border bg-surface px-4 text-sm text-text-primary outline-none focus:border-primary"
         />
 
@@ -203,10 +196,10 @@ export default function SuperAdminBatchesScreen() {
           <LoadingReveal>
             <div className="rounded-xl border border-border bg-surface p-8 text-center">
               <p className="text-sm font-medium text-text-primary">
-                {t.common.noBatchesFound}
+                No batches found
               </p>
               <p className="mt-1 text-xs text-text-muted">
-                {t.batchesPage.noBatchesHint}
+                Try another search or create a new batch.
               </p>
             </div>
           </LoadingReveal>
@@ -226,28 +219,9 @@ export default function SuperAdminBatchesScreen() {
                       <h2 className="truncate text-base font-bold text-text-primary">
                         {batch.batchName}
                       </h2>
-                      <p dir="ltr" className="mt-1 w-fit text-xs text-text-muted">
-                        {new Date(
-                          2000,
-                          0,
-                          1,
-                          ...batch.startTime.split(":").map(Number),
-                        ).toLocaleTimeString(locale, {
-                          hour: "numeric",
-                          minute: "2-digit",
-                          hour12: true,
-                        })}{" "}
-                        –{" "}
-                        {new Date(
-                          2000,
-                          0,
-                          1,
-                          ...batch.endTime.split(":").map(Number),
-                        ).toLocaleTimeString(locale, {
-                          hour: "numeric",
-                          minute: "2-digit",
-                          hour12: true,
-                        })}
+                      <p className="mt-1 text-xs text-text-muted">
+                        {formatTime(batch.startTime)} –{" "}
+                        {formatTime(batch.endTime)}
                       </p>
                     </div>
 
@@ -258,17 +232,13 @@ export default function SuperAdminBatchesScreen() {
                           : "bg-surface-muted text-text-muted"
                       }`}
                     >
-                      {batch.isActive
-                        ? t.batchesPage.active
-                        : t.batchesPage.inactive}
+                      {batch.isActive ? "Active" : "Inactive"}
                     </span>
                   </div>
 
                   <div className="mt-4 flex items-center gap-5 border-y border-border py-3">
                     <div>
-                      <p className="text-[10px] text-text-muted">
-                        {t.common.students}
-                      </p>
+                      <p className="text-[10px] text-text-muted">Students</p>
                       <p className="mt-1 text-sm font-semibold text-text-primary">
                         {batch.studentCount}
                       </p>
@@ -276,14 +246,14 @@ export default function SuperAdminBatchesScreen() {
 
                     <div className="min-w-0 flex-1">
                       <p className="text-[10px] text-text-muted">
-                        {t.batchesPage.assignedTeachers}
+                        Assigned Teachers
                       </p>
                       <p className="mt-1 truncate text-sm font-medium text-text-primary">
                         {batch.teachers.length
                           ? batch.teachers
                               .map((teacher) => teacher.fullName)
                               .join(", ")
-                          : t.batchesPage.noTeachersAssigned}
+                          : "No teachers assigned"}
                       </p>
                     </div>
                   </div>
@@ -294,7 +264,7 @@ export default function SuperAdminBatchesScreen() {
                       onClick={() => void openEditModal(batch)}
                       className="text-xs font-semibold text-primary"
                     >
-                      {t.common.edit}
+                      Edit
                     </button>
 
                     <div className="flex items-center gap-3">
@@ -302,15 +272,14 @@ export default function SuperAdminBatchesScreen() {
                         href={`/super-admin/batches/${batch.id}`}
                         className="text-xs font-semibold text-primary"
                       >
-                        {t.batchesPage.manageBatch}{" "}
-                        <span className="inline-block rtl:rotate-180">→</span>
+                        Manage Batch →
                       </Link>
 
                       <button
                         type="button"
                         onClick={() => setBatchToDelete(batch)}
-                        aria-label={`${t.common.delete} ${batch.batchName}`}
-                        title={t.common.delete}
+                        aria-label={`Delete ${batch.batchName}`}
+                        title="Delete batch"
                         className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-muted transition hover:bg-red-50 hover:text-red-600"
                       >
                         <Trash2 size={16} />

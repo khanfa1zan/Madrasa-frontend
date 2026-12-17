@@ -175,35 +175,34 @@ import {
   Wallet,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 const navigation = [
   {
-    key: "overview" as const,
+    label: "Overview",
     href: "/super-admin",
     icon: LayoutDashboard,
     requiresBatch: false,
   },
   {
-    key: "batches" as const,
+    label: "Batches",
     href: "/super-admin/batches",
     icon: Layers,
     requiresBatch: false,
   },
   {
-    key: "students" as const,
+    label: "Students",
     href: "/super-admin/students",
     icon: Users,
     requiresBatch: true,
   },
   {
-    key: "attendance" as const,
+    label: "Attendance",
     href: "/super-admin/attendance",
     icon: CalendarCheck,
     requiresBatch: true,
   },
   {
-    key: "fees" as const,
+    label: "Fees",
     href: "/super-admin/fees",
     icon: Wallet,
     requiresBatch: true,
@@ -211,7 +210,6 @@ const navigation = [
 ];
 
 export default function SuperAdminBottomNav() {
-  const { t } = useLanguage();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -240,7 +238,7 @@ export default function SuperAdminBottomNav() {
             className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-[#0A452E] px-2   md:px-5 py-3 text-sm font-medium text-white shadow-xl"
             role="status"
           >
-            {t.common.pleaseSelectBatchFirst}
+            Please select a batch first.
           </motion.div>
         )}
       </AnimatePresence>
@@ -259,9 +257,8 @@ export default function SuperAdminBottomNav() {
               "/super-admin/batches/",
             );
 
-            const label = t.nav[item.key];
             const selected =
-              item.key === "fees" && isBatchWorkspace
+              item.label === "Fees" && isBatchWorkspace
                 ? true
                 : item.href === "/super-admin"
                   ? pathname === item.href
@@ -287,7 +284,7 @@ export default function SuperAdminBottomNav() {
                   className="flex flex-col items-center gap-1"
                 >
                   <Icon size={21} strokeWidth={selected ? 2.4 : 1.8} />
-                  <span>{label}</span>
+                  <span>{item.label}</span>
                 </motion.span>
               </>
             );

@@ -1,7 +1,5 @@
 "use client";
 
-import { useLanguage } from "@/providers/LanguageProvider";
-
 interface StudentRemovedToastProps {
   studentName: string;
   onDismiss: () => void;
@@ -11,8 +9,6 @@ export default function StudentRemovedToast({
   studentName,
   onDismiss,
 }: StudentRemovedToastProps) {
-  const { t } = useLanguage();
-
   return (
     <div className="fixed bottom-20 left-1/2 z-[150] w-[calc(100%-32px)] max-w-md -translate-x-1/2 rounded-xl border border-border bg-surface p-4 shadow-xl">
       <div className="flex items-start gap-3">
@@ -21,18 +17,16 @@ export default function StudentRemovedToast({
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">
-            {t.studentsPage.removedToastTitle}
-          </p>
+          <p className="text-sm font-semibold">Student removed</p>
           <p className="mt-1 text-xs text-text-muted">
-            {studentName} {t.studentsPage.removedToastDescSuffix}
+            {studentName} has been removed from this batch.
           </p>
         </div>
 
         <button
           type="button"
           onClick={onDismiss}
-          aria-label={t.common.close}
+          aria-label="Close"
           className="text-lg text-text-muted"
         >
           ×

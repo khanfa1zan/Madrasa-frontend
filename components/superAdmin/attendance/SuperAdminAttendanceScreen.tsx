@@ -5,7 +5,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { apiRequest } from "@/lib/api/api-client";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { useLanguage } from "@/providers/LanguageProvider";
 import MarkAttendance from "@/components/teacher/attendance/MarkAttendance";
 import ViewAttendance from "@/components/teacher/attendance/ViewAttendance";
 import QRAttendance from "@/components/teacher/attendance/QRAttendance";
@@ -22,7 +21,6 @@ interface Batch {
 }
 
 export default function SuperAdminAttendanceScreen() {
-  const { t } = useLanguage();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -83,21 +81,19 @@ export default function SuperAdminAttendanceScreen() {
   }
 
   const tabs: { id: AttendanceTab; label: string }[] = [
-    { id: "MARK", label: t.attendancePage.tabMark },
-    { id: "VIEW", label: t.attendancePage.tabView },
-    { id: "QR", label: t.attendancePage.tabQr },
-    { id: "TEACHER", label: t.attendancePage.tabTeacher },
+    { id: "MARK", label: "Mark" },
+    { id: "VIEW", label: "View" },
+    { id: "QR", label: "QR Scanner" },
+    { id: "TEACHER", label: "Teacher Attendance" },
   ];
 
   return (
     <div className="min-h-screen bg-background pb-24">
       <main className="fix space-y-5 py-4">
         <section>
-          <h1 className="text-xl font-bold text-text-primary">
-            {t.attendancePage.title}
-          </h1>
+          <h1 className="text-xl font-bold text-text-primary">Attendance</h1>
           <p className="mt-1 text-xs text-text-muted">
-            {t.attendancePage.superAdminSubtitle}
+            Manage student and teacher attendance.
           </p>
         </section>
 
@@ -105,10 +101,10 @@ export default function SuperAdminAttendanceScreen() {
           <div
             role="status"
             aria-busy="true"
-            aria-label={t.common.loading}
+            aria-label="Loading batches..."
             className="space-y-2"
           >
-            <span className="sr-only">{t.common.loading}</span>
+            <span className="sr-only">Loading batches...</span>
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-12 w-full rounded-xl" />
           </div>
@@ -118,7 +114,7 @@ export default function SuperAdminAttendanceScreen() {
           </p>
         ) : batches.length === 0 || selectedBatchId === null ? (
           <p className="rounded-xl border border-border bg-surface p-5 text-center text-sm text-text-muted">
-            {t.common.noActiveBatchesFound}
+            No active batches found.
           </p>
         ) : (
           <>
@@ -127,7 +123,7 @@ export default function SuperAdminAttendanceScreen() {
                 htmlFor="attendance-batch"
                 className="block text-xs font-semibold text-text-secondary"
               >
-                {t.common.selectBatch}
+                Select Batch
               </label>
               <select
                 id="attendance-batch"

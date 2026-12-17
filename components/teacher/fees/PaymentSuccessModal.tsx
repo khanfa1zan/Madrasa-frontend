@@ -1,8 +1,6 @@
 
 "use client";
 
-import { useLanguage } from "@/providers/LanguageProvider";
-
 interface PaymentSuccessModalProps {
   studentName: string;
   amountPaid: number;
@@ -18,9 +16,7 @@ export default function PaymentSuccessModal({
   remainingAmount,
   onClose,
 }: PaymentSuccessModalProps) {
-  const { language, t } = useLanguage();
-  const locale = language === "ur" ? "ur-PK" : "en-IN";
-  const paymentDate = new Intl.DateTimeFormat(locale, {
+  const paymentDate = new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -34,15 +30,15 @@ export default function PaymentSuccessModal({
         </div>
 
         <div className="mt-4 text-center">
-          <h2 className="text-xl font-bold">{t.feesPage.paymentSuccessTitle}</h2>
+          <h2 className="text-xl font-bold">Payment Recorded</h2>
           <p className="mt-1 text-sm text-text-muted">
-            {t.feesPage.feePaymentRecordedFor} {studentName}
+            Fee payment recorded for {studentName}
           </p>
         </div>
 
         <div className="mt-6 rounded-xl bg-surface-muted p-4">
           <p className="text-center text-xs font-medium text-text-muted">
-            {t.feesPage.amountReceived}
+            Amount Received
           </p>
 
           <p className="mt-1 text-center text-3xl font-bold text-primary">
@@ -51,19 +47,17 @@ export default function PaymentSuccessModal({
 
           <div className="mt-4 space-y-3 border-t border-border pt-4 text-sm">
             <div className="flex justify-between gap-3">
-              <span className="text-text-muted">{t.feesPage.paymentDate}</span>
+              <span className="text-text-muted">Payment Date</span>
               <span className="font-medium">{paymentDate}</span>
             </div>
 
             <div>
-              <p className="text-text-muted">{t.feesPage.paidMonths}</p>
+              <p className="text-text-muted">Paid Months</p>
               <p className="mt-1 font-medium">{paidMonths.join(", ")}</p>
             </div>
 
             <div className="flex justify-between gap-3 border-t border-border pt-3">
-              <span className="text-text-muted">
-                {t.feesPage.remainingOverdue}
-              </span>
+              <span className="text-text-muted">Remaining Pending</span>
               <span className="font-semibold text-red-600">
                 ₹{remainingAmount}
               </span>
@@ -76,7 +70,7 @@ export default function PaymentSuccessModal({
           onClick={onClose}
           className="mt-5 w-full rounded-xl bg-primary py-3 text-sm font-semibold text-white"
         >
-          {t.common.done}
+          Done
         </button>
       </div>
     </div>

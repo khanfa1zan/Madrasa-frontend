@@ -10,7 +10,6 @@ import {
   Skeleton,
 } from "@/components/ui/Skeleton";
 import { useAppSelector } from "@/lib/store/hooks";
-import { useLanguage } from "@/providers/LanguageProvider";
 import { useToast } from "@/providers/ToastProvider";
 
 interface RegistrationRequest {
@@ -34,8 +33,6 @@ interface ApproveRegistrationResponse {
 type UserRole = "ADMIN" | "TEACHER";
 
 export default function RegistrationRequestsScreen() {
-  const { language, t } = useLanguage();
-  const locale = language === "ur" ? "ur-PK" : "en-IN";
   const { showToast } = useToast();
   const [requests, setRequests] = useState<RegistrationRequest[]>([]);
   const [selectedRoles, setSelectedRoles] = useState<Record<number, UserRole>>(
@@ -254,10 +251,10 @@ export default function RegistrationRequestsScreen() {
       {/* Header */}
       <div>
         <h1 className="text-xl font-bold text-text-primary">
-          {t.registrationPage.title}
+          Registration Requests
         </h1>
         <p className="mt-1 text-sm text-text-muted">
-          {t.registrationPage.subtitle}
+          Review and manage new account registration requests.
         </p>
       </div>
 
@@ -268,9 +265,7 @@ export default function RegistrationRequestsScreen() {
         transition={{ delay: 0.1, duration: 0.3 }}
         className="rounded-xl border border-border bg-surface p-4 shadow-sm"
       >
-        <p className="text-sm text-text-muted">
-          {t.registrationPage.pendingRequests}
-        </p>
+        <p className="text-sm text-text-muted">Pending Requests</p>
         {loading ? (
           <Skeleton className="mt-1.5 h-8 w-12" />
         ) : (
@@ -322,10 +317,10 @@ export default function RegistrationRequestsScreen() {
             className="rounded-xl border border-border bg-surface p-8 text-center shadow-sm"
           >
             <p className="font-semibold text-text-primary">
-              {t.registrationPage.noPendingRequests}
+              No pending requests
             </p>
             <p className="mt-1 text-sm text-text-muted">
-              {t.registrationPage.newRequestsHint}
+              New registration requests will appear here.
             </p>
           </motion.div>
         </LoadingReveal>
@@ -359,13 +354,13 @@ export default function RegistrationRequestsScreen() {
                     </p>
 
                     <p className="mt-2 text-xs text-text-muted">
-                      {t.registrationPage.submitted}{" "}
-                      {new Date(request.createdAt).toLocaleDateString(locale)}
+                      Submitted:{" "}
+                      {new Date(request.createdAt).toLocaleDateString()}
                     </p>
                   </div>
 
                   <span className="w-fit rounded-full bg-primary-light px-3 py-1 text-xs font-medium text-primary-dark">
-                    {t.registrationPage.pending}
+                    Pending
                   </span>
                 </div>
 
@@ -382,13 +377,11 @@ export default function RegistrationRequestsScreen() {
                     disabled={processingAction?.id === request.id}
                     className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary outline-none transition focus:border-primary sm:w-auto"
                   >
-                    <option value="TEACHER">
-                      {t.registrationPage.teacher}
-                    </option>
-                    <option value="ADMIN">{t.registrationPage.admin}</option>
+                    <option value="TEACHER">Teacher</option>
+                    <option value="ADMIN">Admin</option>
                   </select>
 
-                  <div className="flex gap-2 sm:ms-auto">
+                  <div className="flex gap-2 sm:ml-auto">
                     <LoadingButton
                       type="button"
                       onClick={() => handleReject(request.id)}
@@ -396,11 +389,11 @@ export default function RegistrationRequestsScreen() {
                         processingAction?.id === request.id &&
                         processingAction.type === "reject"
                       }
-                      loadingText={t.registrationPage.rejecting}
+                      loadingText="Rejecting..."
                       disabled={processingAction !== null}
                       className="flex-1 rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50 sm:flex-none"
                     >
-                      {t.registrationPage.reject}
+                      Reject
                     </LoadingButton>
 
                     <LoadingButton
@@ -410,11 +403,11 @@ export default function RegistrationRequestsScreen() {
                         processingAction?.id === request.id &&
                         processingAction.type === "approve"
                       }
-                      loadingText={t.registrationPage.approving}
+                      loadingText="Approving..."
                       disabled={processingAction !== null}
                       className="flex-1 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:opacity-50 sm:flex-none"
                     >
-                      {t.registrationPage.approve}
+                      Approve
                     </LoadingButton>
                   </div>
                 </div>
@@ -438,12 +431,12 @@ export default function RegistrationRequestsScreen() {
               className="w-full max-w-md rounded-2xl bg-surface p-5 shadow-xl"
             >
               <h2 className="text-lg font-bold text-text-primary">
-                {t.registrationPage.assignBatchesTitle}
+                Assign Batches
               </h2>
 
               <p className="mt-1 text-sm text-text-secondary">
-                {assignmentTeacher.fullName}{" "}
-                {t.registrationPage.approvedTeacherHint}
+                {assignmentTeacher.fullName} has been approved as a teacher.
+                Select batches to assign.
               </p>
 
               <div className="mt-5 max-h-64 space-y-2 overflow-y-auto">
@@ -451,11 +444,11 @@ export default function RegistrationRequestsScreen() {
                   <ListSkeleton
                     count={3}
                     variant="checkbox"
-                    label={t.common.loading}
+                    label="Loading batches..."
                   />
                 ) : batches.length === 0 ? (
                   <p className="py-5 text-center text-sm text-text-muted">
-                    {t.batchesPage.noActiveTeachers}
+                    No active batches available.
                   </p>
                 ) : (
                   batches.map((batch) => (
@@ -475,7 +468,7 @@ export default function RegistrationRequestsScreen() {
                         <p className="text-sm font-semibold text-text-primary">
                           {batch.batchName}
                         </p>
-                        <p dir="ltr" className="text-xs text-text-muted">
+                        <p className="text-xs text-text-muted">
                           {batch.startTime} - {batch.endTime}
                         </p>
                       </div>
@@ -494,18 +487,18 @@ export default function RegistrationRequestsScreen() {
                   disabled={assigning}
                   className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-50"
                 >
-                  {t.registrationPage.skipForNow}
+                  Skip for Now
                 </button>
 
                 <LoadingButton
                   type="button"
                   onClick={handleAssignBatches}
                   isLoading={assigning}
-                  loadingText={t.registrationPage.assigning}
+                  loadingText="Assigning..."
                   disabled={batchLoading || selectedBatchIds.length === 0}
                   className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
                 >
-                  {t.registrationPage.assignBatchesButton}
+                  Assign Batches
                 </LoadingButton>
               </div>
             </motion.div>

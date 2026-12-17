@@ -6,7 +6,6 @@ import { motion } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
 import { DashboardSkeleton, LoadingReveal } from "@/components/ui/Skeleton";
 import { useToast } from "@/providers/ToastProvider";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 import FeesList, { type FeeStudent } from "@/components/teacher/fees/FeesList";
 import MarkPaidModal, {
@@ -43,8 +42,8 @@ function toFeeMonth(month: string) {
   return `${month}-01`;
 }
 
-function formatMonth(date: string, locale: string) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString(locale, {
+function formatMonth(date: string) {
+  return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
     month: "long",
     year: "numeric",
   });
@@ -58,8 +57,6 @@ function changeMonth(month: string, amount: number) {
 }
 
 export default function FeesScreen() {
-  const { language, t } = useLanguage();
-  const locale = language === "ur" ? "ur-PK" : "en-IN";
   const searchParams = useSearchParams();
   const batchId = searchParams.get("batchId");
   const { showToast } = useToast();
@@ -112,7 +109,7 @@ export default function FeesScreen() {
               arrears.map((item) => ({
                 id: item.id,
                 feeMonth: item.feeMonth,
-                label: formatMonth(item.feeMonth, locale),
+                label: formatMonth(item.feeMonth),
               })),
             ] as const;
           }),
@@ -154,7 +151,7 @@ export default function FeesScreen() {
     return () => {
       active = false;
     };
-  }, [batchId, feeMonth, locale]);
+  }, [batchId, feeMonth]);
 
   async function handleConfirmPayment(selectedMonths: FeeMonth[]) {
     if (!selectedStudent || selectedMonths.length === 0) return;
@@ -232,15 +229,13 @@ export default function FeesScreen() {
         className="space-y-4"
       >
         <div>
-          <h1 className="text-2xl font-semibold">{t.feesPage.title}</h1>
+          <h1 className="text-2xl font-semibold">Monthly Fees</h1>
         </div>
 
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <p className="text-sm font-semibold">
-                {t.attendancePage.selectMonth}
-              </p>
+              <p className="text-sm font-semibold">Select Month</p>
             </div>
             <span className="rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
               ₹{MONTHLY_FEE}
@@ -250,12 +245,12 @@ export default function FeesScreen() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              aria-label={t.overview.previousMonth}
+              aria-label="Previous month"
               onClick={() => {
                 setSelectedStudent(null);
                 setSelectedMonth((month) => changeMonth(month, -1));
               }}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-xl transition hover:bg-surface-muted rtl:rotate-180"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-xl transition hover:bg-surface-muted"
             >
               ‹
             </button>
@@ -273,19 +268,19 @@ export default function FeesScreen() {
 
             <button
               type="button"
-              aria-label={t.overview.nextMonth}
+              aria-label="Next month"
               onClick={() => {
                 setSelectedStudent(null);
                 setSelectedMonth((month) => changeMonth(month, 1));
               }}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-xl transition hover:bg-surface-muted rtl:rotate-180"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-xl transition hover:bg-surface-muted"
             >
               ›
             </button>
           </div>
 
           <p className="mt-3 text-center text-sm font-semibold text-primary">
-            {formatMonth(feeMonth, locale)}
+            {formatMonth(feeMonth)}
           </p>
         </div>
       </motion.div>
@@ -302,7 +297,7 @@ export default function FeesScreen() {
         <LoadingReveal>
           {!error && students.length === 0 && (
             <p className="py-8 text-center text-sm text-text-muted">
-              {t.feesPage.noFeeRecords}
+              No fee records found.
             </p>
           )}
 

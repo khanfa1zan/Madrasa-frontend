@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import type { FeeStudent } from "@/components/teacher/fees/FeesList";
 import LoadingButton from "@/components/ui/LoadingButton";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 export interface FeeMonth {
   id: number;
@@ -26,7 +25,6 @@ export default function MarkPaidModal({
   onClose,
   onConfirm,
 }: MarkPaidModalProps) {
-  const { t } = useLanguage();
   const [selectedMonths, setSelectedMonths] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -77,9 +75,7 @@ export default function MarkPaidModal({
       >
         <div className="mb-5 flex items-start justify-between">
           <div>
-            <h2 className="text-lg font-bold">
-              {t.feesPage.markFeesPaidTitle}
-            </h2>
+            <h2 className="text-lg font-bold">Mark Fees as Paid</h2>
             <p className="mt-1 text-sm text-text-muted">
               {student.fullName} · {student.rollNumber}
             </p>
@@ -89,7 +85,7 @@ export default function MarkPaidModal({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            aria-label={t.common.close}
+            aria-label="Close"
             className="rounded-lg px-3 py-1 text-xl text-text-muted hover:bg-surface-muted disabled:opacity-50"
           >
             ×
@@ -98,10 +94,10 @@ export default function MarkPaidModal({
 
         <div className="mb-5 rounded-xl bg-surface-muted p-4">
           <p className="text-sm font-medium text-text-secondary">
-            {t.feesPage.selectOverdueMonths}
+            Select pending months
           </p>
           <p className="mt-1 text-xs text-text-muted">
-            {t.feesPage.monthlyFee} ₹{MONTHLY_FEE}
+            Monthly fee: ₹{MONTHLY_FEE}
           </p>
 
           <div className="mt-4 space-y-3">
@@ -126,12 +122,12 @@ export default function MarkPaidModal({
 
         <div className="mb-5 rounded-xl border border-primary/20 bg-primary/5 p-4">
           <div className="flex justify-between text-sm text-text-secondary">
-            <span>{t.feesPage.selectedMonths}</span>
+            <span>Selected months</span>
             <span>{selectedMonths.length}</span>
           </div>
 
           <div className="mt-2 flex justify-between font-bold">
-            <span>{t.feesPage.totalAmount}</span>
+            <span>Total amount</span>
             <span className="text-primary">₹{totalAmount}</span>
           </div>
         </div>
@@ -152,18 +148,18 @@ export default function MarkPaidModal({
             onClick={onClose}
             className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold disabled:opacity-50"
           >
-            {t.common.cancel}
+            Cancel
           </button>
 
           <LoadingButton
             type="button"
             isLoading={submitting}
-            loadingText={t.common.submitting}
+            loadingText="Submitting..."
             disabled={selectedMonths.length === 0}
             onClick={handleConfirm}
             className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {t.feesPage.confirmPayment}
+            Confirm Payment
           </LoadingButton>
         </div>
       </div>

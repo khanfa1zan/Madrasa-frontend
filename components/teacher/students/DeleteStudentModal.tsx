@@ -3,7 +3,6 @@
 import { useState } from "react";
 import LoadingButton from "@/components/ui/LoadingButton";
 import type { Student } from "@/components/teacher/students/StudentScreen";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 interface DeleteStudentModalProps {
   student: Student | null;
@@ -16,7 +15,6 @@ export default function DeleteStudentModal({
   onClose,
   onConfirm,
 }: DeleteStudentModalProps) {
-  const { t } = useLanguage();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
@@ -53,16 +51,14 @@ export default function DeleteStudentModal({
           !
         </div>
 
-        <h2 className="mt-4 text-lg font-bold">
-          {t.studentsPage.deleteStudentModalTitle}
-        </h2>
+        <h2 className="mt-4 text-lg font-bold">Remove Student</h2>
 
         <p className="mt-2 text-sm text-text-muted">
-          {t.studentsPage.deleteStudentConfirmPrefix}{" "}
+          Are you sure you want to remove{" "}
           <span className="font-semibold text-text-primary">
             {student.fullName}
           </span>
-          {t.studentsPage.deleteStudentConfirmSuffix}
+          ? Their attendance and fee records will remain preserved.
         </p>
 
         {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
@@ -74,17 +70,17 @@ export default function DeleteStudentModal({
             disabled={deleting}
             className="rounded-xl bg-surface-muted py-3 text-sm font-semibold disabled:opacity-50"
           >
-            {t.common.cancel}
+            Cancel
           </button>
 
           <LoadingButton
             type="button"
             onClick={handleDelete}
             isLoading={deleting}
-            loadingText={t.common.deleting}
+            loadingText="Removing..."
             className="rounded-xl bg-red-600 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
           >
-            {t.common.delete}
+            Remove
           </LoadingButton>
         </div>
       </div>

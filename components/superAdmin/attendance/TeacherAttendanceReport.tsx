@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, UserCheck, Users, UserX } from "lucide-react";
 import { apiRequest } from "@/lib/api/api-client";
 import { LoadingReveal, TableSkeleton } from "@/components/ui/Skeleton";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 interface DailyAttendance {
   attendanceDate: string;
@@ -33,8 +32,6 @@ export default function TeacherAttendanceReport({
 }: {
   batchId: number;
 }) {
-  const { language, t } = useLanguage();
-  const locale = language === "ur" ? "ur-PK" : "en-IN";
   const today = getLocalDate();
   const [filterMode, setFilterMode] = useState<FilterMode>("MONTH");
   const [month, setMonth] = useState(() => today.slice(0, 7));
@@ -123,10 +120,10 @@ export default function TeacherAttendanceReport({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-text-primary">
-            {t.attendancePage.teacherReportTitle}
+            Teacher Attendance
           </h2>
           <p className="mt-1 text-xs text-text-muted">
-            {t.attendancePage.teacherReportSubtitle}
+            Batch-wise and date-wise teacher attendance records
           </p>
         </div>
 
@@ -141,7 +138,7 @@ export default function TeacherAttendanceReport({
                   : "text-text-muted hover:text-primary"
               }`}
             >
-              {t.attendancePage.monthMode}
+              Month
             </button>
             <button
               type="button"
@@ -152,7 +149,7 @@ export default function TeacherAttendanceReport({
                   : "text-text-muted hover:text-primary"
               }`}
             >
-              {t.attendancePage.dateMode}
+              Date
             </button>
           </div>
 
@@ -191,14 +188,14 @@ export default function TeacherAttendanceReport({
           <button
             type="button"
             onClick={() => void loadAttendance()}
-            className="ms-2 font-semibold underline"
+            className="ml-2 font-semibold underline"
           >
-            {t.common.retry}
+            Retry
           </button>
         </div>
       ) : teachers.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
-          {t.attendancePage.noTeacherRecords}
+          No teacher attendance records found for this batch.
         </div>
       ) : filterMode === "DATE" && dateSummary ? (
         <LoadingReveal className="space-y-4">
@@ -206,7 +203,7 @@ export default function TeacherAttendanceReport({
             <div className="rounded-2xl border border-border bg-surface p-3.5 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                  {t.attendancePage.teachersMetric}
+                  Teachers
                 </p>
                 <Users size={15} className="hidden text-primary sm:block" />
               </div>
@@ -218,7 +215,7 @@ export default function TeacherAttendanceReport({
             <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3.5 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-primary-dark">
-                  {t.attendancePage.presentMetric}
+                  Present
                 </p>
                 <UserCheck
                   size={15}
@@ -233,7 +230,7 @@ export default function TeacherAttendanceReport({
             <div className="rounded-2xl border border-rose-200/80 bg-rose-50/70 p-3.5 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">
-                  {t.attendancePage.absentMetric}
+                  Absent
                 </p>
                 <UserX size={15} className="hidden text-rose-600 sm:block" />
               </div>
@@ -245,7 +242,7 @@ export default function TeacherAttendanceReport({
 
           {dateSummary.isFuture ? (
             <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
-              {t.attendancePage.futureDateUnavailable}
+              Attendance for future dates is not available yet.
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -256,7 +253,7 @@ export default function TeacherAttendanceReport({
                 >
                   <div className="min-w-0">
                     <h3 className="truncate text-sm font-bold text-text-primary">
-                      {row.teacherName} {t.common.hazratSuffix}
+                      {row.teacherName} Hazrat
                     </h3>
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-text-muted">
                       <CalendarDays size={13} />
@@ -264,7 +261,7 @@ export default function TeacherAttendanceReport({
                         {row.batchName} ·{" "}
                         {new Date(
                           `${selectedDate}T00:00:00`,
-                        ).toLocaleDateString(locale, {
+                        ).toLocaleDateString("en-IN", {
                           day: "2-digit",
                           month: "short",
                           year: "numeric",
@@ -275,19 +272,19 @@ export default function TeacherAttendanceReport({
 
                   {row.status === "PRESENT" ? (
                     <span className="shrink-0 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
-                      {t.common.present}
+                      PRESENT
                     </span>
                   ) : row.status === "ABSENT" ? (
                     <span className="shrink-0 rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-700">
-                      {t.common.absent}
+                      ABSENT
                     </span>
                   ) : row.status === "H" ? (
                     <span className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-xs font-bold text-gray-600">
-                      {t.common.holiday}
+                      HOLIDAY
                     </span>
                   ) : (
                     <span className="shrink-0 rounded-full bg-surface-muted px-3 py-1 text-xs font-semibold text-text-muted">
-                      {t.common.noRecord}
+                      NO RECORD
                     </span>
                   )}
                 </article>
@@ -300,7 +297,7 @@ export default function TeacherAttendanceReport({
           <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
             <div className="rounded-2xl border border-border bg-surface p-3.5 shadow-sm">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                {t.attendancePage.teachersMetric}
+                Teachers
               </p>
               <p className="mt-1.5 text-2xl font-bold tabular-nums text-text-primary">
                 {monthlyTotals.totalTeachers}
@@ -309,7 +306,7 @@ export default function TeacherAttendanceReport({
 
             <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3.5 shadow-sm">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-primary-dark">
-                {t.attendancePage.presentMetric}
+                Present
               </p>
               <p className="mt-1.5 text-2xl font-bold tabular-nums text-primary">
                 {monthlyTotals.present}
@@ -318,7 +315,7 @@ export default function TeacherAttendanceReport({
 
             <div className="rounded-2xl border border-rose-200/80 bg-rose-50/70 p-3.5 shadow-sm">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">
-                {t.attendancePage.absentMetric}
+                Absent
               </p>
               <p className="mt-1.5 text-2xl font-bold tabular-nums text-rose-600">
                 {monthlyTotals.absent}
@@ -345,7 +342,7 @@ export default function TeacherAttendanceReport({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-bold">
-                      {teacher.teacherName} {t.common.hazratSuffix}
+                      {teacher.teacherName} Hazrat
                     </h3>
                     <p className="mt-1 text-xs text-text-muted">
                       {teacher.batchName}
@@ -354,25 +351,25 @@ export default function TeacherAttendanceReport({
 
                   <div className="flex gap-3 text-xs">
                     <span className="font-semibold text-green-700">
-                      {t.common.present}: {present}
+                      Present: {present}
                     </span>
                     <span className="font-semibold text-red-600">
-                      {t.common.absent}: {absent}
+                      Absent: {absent}
                     </span>
                   </div>
                 </div>
 
                 {teacher.attendance.length === 0 ? (
                   <p className="mt-4 rounded-lg bg-surface-muted p-4 text-center text-xs text-text-muted">
-                    {t.attendancePage.noMonthlyTeacherRecords}
+                    No attendance records found for this month.
                   </p>
                 ) : (
                   <div className="mt-4 overflow-x-auto">
                     <table className="w-full min-w-max border-collapse text-center">
                       <thead>
                         <tr>
-                          <th className="sticky start-0 z-10 border-b border-border bg-surface px-3 py-3 text-start text-xs">
-                            {t.attendancePage.dateCol}
+                          <th className="sticky left-0 z-10 border-b border-border bg-surface px-3 py-3 text-left text-xs">
+                            Date
                           </th>
 
                           {teacher.attendance.map((item) => {
@@ -387,7 +384,7 @@ export default function TeacherAttendanceReport({
                               >
                                 <div className="text-xs">{date.getDate()}</div>
                                 <div className="mt-1 text-[10px] font-normal text-text-muted">
-                                  {date.toLocaleDateString(locale, {
+                                  {date.toLocaleDateString("en-IN", {
                                     weekday: "short",
                                   })}
                                 </div>
@@ -399,7 +396,7 @@ export default function TeacherAttendanceReport({
 
                       <tbody>
                         <tr>
-                          <td className="sticky start-0 z-10 border-b border-border bg-surface px-3 py-4 text-start text-xs font-semibold">
+                          <td className="sticky left-0 z-10 border-b border-border bg-surface px-3 py-4 text-left text-xs font-semibold">
                             {teacher.teacherName}
                           </td>
 

@@ -6,7 +6,6 @@ import { apiRequest } from "@/lib/api/api-client";
 import LoadingButton from "@/components/ui/LoadingButton";
 import { ListSkeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/providers/ToastProvider";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 interface BatchTeacher {
   id: number;
@@ -38,7 +37,6 @@ export default function CreateBatchModal({
   onClose,
   onCreated,
 }: CreateBatchModalProps) {
-  const { t } = useLanguage();
   const { showToast } = useToast();
   const [form, setForm] = useState(initialForm);
   const [teachers, setTeachers] = useState<BatchTeacher[]>([]);
@@ -78,12 +76,12 @@ export default function CreateBatchModal({
     setError("");
 
     if (selectedTeacherIds.length === 0) {
-      setError(t.batchesPage.selectAtLeastOneTeacher);
+      setError("Select at least one teacher.");
       return;
     }
 
     if (form.startTime >= form.endTime) {
-      setError(t.batchesPage.endAfterStart);
+      setError("End time must be after start time.");
       return;
     }
 
@@ -126,16 +124,14 @@ export default function CreateBatchModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-surface p-5 shadow-xl">
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-text-primary">
-            {t.batchesPage.createBatchModalTitle}
-          </h2>
+          <h2 className="text-lg font-bold text-text-primary">Create Batch</h2>
 
           <button
             type="button"
             disabled={saving}
             onClick={onClose}
             className="text-xl text-text-muted disabled:opacity-50"
-            aria-label={t.common.close}
+            aria-label="Close modal"
           >
             ×
           </button>
@@ -144,7 +140,7 @@ export default function CreateBatchModal({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-text-primary">
-              {t.batchesPage.batchName}
+              Batch Name
             </label>
             <input
               required
@@ -152,7 +148,7 @@ export default function CreateBatchModal({
               onChange={(event) =>
                 setForm({ ...form, batchName: event.target.value })
               }
-              placeholder={t.batchesPage.batchNamePlaceholder}
+              placeholder="e.g. Batch 1"
               className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
             />
           </div>
@@ -160,7 +156,7 @@ export default function CreateBatchModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-text-primary">
-                {t.batchesPage.startTime}
+                Start Time
               </label>
               <input
                 required
@@ -175,7 +171,7 @@ export default function CreateBatchModal({
 
             <div>
               <label className="mb-1.5 block text-sm font-medium text-text-primary">
-                {t.batchesPage.endTime}
+                End Time
               </label>
               <input
                 required
@@ -191,18 +187,18 @@ export default function CreateBatchModal({
 
           <div>
             <label className="mb-2 block text-sm font-medium text-text-primary">
-              {t.batchesPage.assignTeachers}
+              Assign Teachers
             </label>
 
             {teacherLoading ? (
               <ListSkeleton
                 count={3}
                 variant="checkbox"
-                label={t.common.loading}
+                label="Loading teachers..."
               />
             ) : teachers.length === 0 ? (
               <p className="rounded-lg bg-background p-3 text-sm text-text-muted">
-                {t.batchesPage.noActiveTeachers}
+                No active teachers available.
               </p>
             ) : (
               <div className="max-h-40 space-y-2 overflow-y-auto rounded-xl border border-border p-3">
@@ -237,17 +233,17 @@ export default function CreateBatchModal({
               onClick={onClose}
               className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-text-primary disabled:opacity-50"
             >
-              {t.common.cancel}
+              Cancel
             </button>
 
             <LoadingButton
               type="submit"
               isLoading={saving}
-              loadingText={t.common.creating}
+              loadingText="Creating..."
               disabled={teacherLoading || teachers.length === 0}
               className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {t.batchesPage.createBatchModalTitle}
+              Create Batch
             </LoadingButton>
           </div>
         </form>

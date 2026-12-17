@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { apiRequest, ApiError } from "@/lib/api/api-client";
 import { DashboardSkeleton, LoadingReveal } from "@/components/ui/Skeleton";
 import { useAppSelector } from "@/lib/store/hooks";
-import { useLanguage } from "@/providers/LanguageProvider";
 
 interface Batch {
   id: number;
@@ -15,10 +14,10 @@ interface Batch {
   active: boolean;
 }
 
-function formatTime(time: string, locale: string): string {
+function formatTime(time: string): string {
   const [hours, minutes] = time.split(":").map(Number);
 
-  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(locale, {
+  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString("en-IN", {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
@@ -26,8 +25,6 @@ function formatTime(time: string, locale: string): string {
 }
 
 export default function TeacherScreen() {
-  const { language, t } = useLanguage();
-  const locale = language === "ur" ? "ur-PK" : "en-IN";
   const [batches, setBatches] = useState<Batch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,11 +57,10 @@ export default function TeacherScreen() {
       <section className="space-y-3">
         <div className="rounded-lg border border-border bg-surface-muted px-3 py-3">
           <h2 className="text-lg font-bold text-primary">
-            {t.teacherHome.greetingPrefix}{" "}
-            {user?.fullName || t.common.teacherRole} {t.common.hazratSuffix}
+            Assalamu Alaikum, {user?.fullName || "Teacher"}
           </h2>
           <p className="mt-1 text-sm text-text-secondary">
-            {batches.length} {t.teacherHome.assignedBatchesCount}
+            {batches.length} assigned {batches.length === 1 ? "batch" : "batches"}
           </p>
         </div>
 
@@ -76,7 +72,7 @@ export default function TeacherScreen() {
 
         {!error && batches.length === 0 && (
           <p className="rounded-lg border border-border bg-surface p-4 text-center text-sm text-text-secondary">
-            {t.common.noAssignedBatchesFound}
+            No assigned batches found.
           </p>
         )}
 
@@ -91,16 +87,14 @@ export default function TeacherScreen() {
               <div>
                 <h3 className="text-base font-bold">{batch.batchName}</h3>
 
-                <p dir="ltr" className="mt-1 w-fit text-xs font-semibold">
-                  {formatTime(batch.startTime, locale)} –{" "}
-                  {formatTime(batch.endTime, locale)}
+                <p className="mt-1 w-fit text-xs font-semibold">
+                  {formatTime(batch.startTime)} – {formatTime(batch.endTime)}
                 </p>
               </div>
 
               <div className="mt-3 flex items-center justify-end border-t border-border pt-2">
                 <span className="text-xs font-bold text-primary">
-                  {t.teacherHome.open}{" "}
-                  <span className="inline-block rtl:rotate-180">→</span>
+                  Open <span className="inline-block">→</span>
                 </span>
               </div>
             </Link>
