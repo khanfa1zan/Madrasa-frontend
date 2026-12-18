@@ -6,28 +6,29 @@
 
 :root {
   /* Brand colors */
-  --primary: #0F5A3E;
-  --primary-dark: #0A452E;
-  --primary-light: #D1E7DD;
+  --primary: #0f5a3e;
+  --primary-dark: #0a452e;
+  --primary-light: #d1e7dd;
 
   /* Background colors */
-  --background: #F6FAF8;
-  --surface: #FFFFFF;
-  --surface-muted: #F0F4F2;
+  --background: #f6faf8;
+  --surface: #ffffff;
+  --surface-muted: #f0f4f2;
 
   /* Text colors */
-  --text-primary: #181D1C;
+  --text-primary: #181d1c;
   --text-secondary: #404943;
   --text-muted: #707973;
 
   /* Borders */
-  --border: #D1E7DD;
+  --border: #d1e7dd;
 
   /* Layout */
   --content-width: 1180px;
 
   /* Typography */
   --font-primary: var(--font-plus-jakarta-sans);
+  --font-urdu: "Noto Nastaliq Urdu", serif;
 }
 
 /* ==============================
@@ -70,6 +71,30 @@ body {
   background-color: var(--background);
   color: var(--text-primary);
   font-family: var(--font-primary), sans-serif;
+  transition: font-family 0.3s ease;
+}
+
+/* RTL Support */
+html[dir="rtl"] body {
+  font-family: var(--font-urdu), var(--font-primary), sans-serif;
+}
+
+/* Urdu Typography Improvements */
+html[dir="rtl"] {
+  line-height: 1.8;
+}
+
+html[dir="rtl"] button,
+html[dir="rtl"] input,
+html[dir="rtl"] select,
+html[dir="rtl"] textarea {
+  line-height: 1.6;
+}
+
+/* Ensure proper rendering for mixed content */
+html[dir="rtl"] [dir="ltr"] {
+  font-family: var(--font-primary), sans-serif;
+  line-height: 1.5;
 }
 
 /* ==============================

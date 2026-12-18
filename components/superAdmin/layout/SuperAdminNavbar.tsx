@@ -131,7 +131,7 @@ export default function SuperAdminNavbar() {
 
           {/* Actions */}
           <div className="flex items-center gap-2 sm:gap-3">
-            <LanguageToggle variant="light" />
+            <LanguageToggle />
 
             <button
               type="button"
