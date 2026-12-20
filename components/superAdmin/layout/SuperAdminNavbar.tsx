@@ -165,64 +165,64 @@ export default function SuperAdminNavbar() {
                 </span>
               )}
             </Link>
+          </div>
 
-            <div className="relative" ref={profileRef}>
-              <button
-                type="button"
-                onClick={() => setIsProfileOpen((prev) => !prev)}
-                aria-expanded={isProfileOpen}
-                aria-label="Open profile menu"
-                className="flex items-center gap-2 rounded-full border border-border p-1.5 transition hover:bg-background"
-              >
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white">
-                  <UserRound size={17} />
-                </span>
+          <div className="relative" ref={profileRef}>
+            <button
+              type="button"
+              onClick={() => setIsProfileOpen((prev) => !prev)}
+              aria-expanded={isProfileOpen}
+              aria-label="Open profile menu"
+              className="flex items-center gap-2 rounded-full border border-border p-1.5 transition hover:bg-background"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white">
+                <UserRound size={17} />
+              </span>
 
-                <ChevronDown
-                  size={15}
-                  className={`hidden text-text-muted transition-transform sm:block ${
-                    isProfileOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
+              <ChevronDown
+                size={15}
+                className={`hidden text-text-muted transition-transform sm:block ${
+                  isProfileOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
 
-              {isProfileOpen && (
-                <div className="absolute end-0 top-12 z-50 w-56 overflow-hidden rounded-xl border border-border bg-surface p-2 text-start shadow-xl">
-                  <p className="px-3 py-2 text-xs font-semibold text-text-muted">
-                    {t.nav.myAccount}
-                  </p>
+            {isProfileOpen && (
+              <div className="absolute end-0 top-12 z-50 w-56 overflow-hidden rounded-xl border border-border bg-surface p-2 text-start shadow-xl">
+                <p className="px-3 py-2 text-xs font-semibold text-text-muted">
+                  {t.nav.myAccount}
+                </p>
 
-                  <button
-                    type="button"
-                    onClick={handleEditProfile}
-                    disabled={isLoadingProfile}
-                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm text-text-primary transition hover:bg-background disabled:opacity-50"
-                  >
-                    <Settings size={17} />
-                    {isLoadingProfile ? t.common.loading : t.nav.editProfile}
-                  </button>
+                <button
+                  type="button"
+                  onClick={handleEditProfile}
+                  disabled={isLoadingProfile}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm text-text-primary transition hover:bg-background disabled:opacity-50"
+                >
+                  <Settings size={17} />
+                  {isLoadingProfile ? t.common.loading : t.nav.editProfile}
+                </button>
 
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm text-text-primary transition hover:bg-background"
-                  >
-                    <LockKeyhole size={17} />
-                    {t.nav.resetPassword}
-                  </button>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm text-text-primary transition hover:bg-background"
+                >
+                  <LockKeyhole size={17} />
+                  {t.nav.resetPassword}
+                </button>
 
-                  <div className="my-1 border-t border-border" />
+                <div className="my-1 border-t border-border" />
 
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm font-medium text-red-600 transition hover:bg-red-50"
-                  >
-                    <LogOut size={17} />
-                    {t.nav.signOut}
-                  </button>
-                </div>
-              )}
-            </div>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm font-medium text-red-600 transition hover:bg-red-50"
+                >
+                  <LogOut size={17} />
+                  {t.nav.signOut}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </header>
