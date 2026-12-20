@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, QrCode, Search, Trash2, Users } from "lucide-react";
+import { Eye, Pencil, QrCode, Search, Trash2, Users } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import type { Student } from "@/components/teacher/students/StudentScreen";
 import StudentDetailsModal from "@/components/superAdmin/students/StudentDetailsModal";
@@ -178,132 +178,142 @@ export default function StudentList({
 
               <tbody className="divide-y divide-border">
                 {students.map((student, index) => (
-                    <tr
-                      key={student.id}
-                      onClick={
-                        isSuperAdmin
-                          ? () => setDetailsStudent(student)
-                          : undefined
-                      }
-                      className={`transition hover:bg-surface-muted/60 ${
-                        isSuperAdmin ? "cursor-pointer" : ""
-                      }`}
-                    >
-                      <td className="px-4 py-4 text-center text-sm font-semibold text-primary">
-                        {String(index + 1).padStart(2, "0")}
-                      </td>
+                  <tr
+                    key={student.id}
+                    onClick={
+                      isSuperAdmin
+                        ? () => setDetailsStudent(student)
+                        : undefined
+                    }
+                    className={`transition hover:bg-surface-muted/60 ${
+                      isSuperAdmin ? "cursor-pointer" : ""
+                    }`}
+                  >
+                    <td className="px-4 py-4 text-center text-sm font-semibold text-primary">
+                      {String(index + 1).padStart(2, "0")}
+                    </td>
 
-                      <td className="px-3 py-4">
-                        <div className="flex items-center gap-2.5">
-                          <StudentPhotoAvatar
-                            studentId={student.id}
-                            fullName={student.fullName}
-                            size="sm"
-                            className="border border-border"
-                          />
+                    <td className="px-3 py-4">
+                      <div className="flex items-center gap-2.5">
+                        <StudentPhotoAvatar
+                          studentId={student.id}
+                          fullName={student.fullName}
+                          size="sm"
+                          className="border border-border"
+                        />
 
-                          <div>
-                            {isSuperAdmin ? (
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setDetailsStudent(student);
-                                }}
-                                title={t.studentsPage.clickRowHint}
-                                className="text-start text-sm font-semibold text-text-primary transition hover:text-primary"
-                              >
-                                {student.fullName}
-                              </button>
-                            ) : (
-                              <p className="text-sm font-semibold text-text-primary">
-                                {student.fullName}
-                              </p>
-                            )}
-                            <p className="mt-0.5 text-xs text-text-muted">
-                              {t.common.rollShort} {student.rollNumber}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-3 py-4 text-sm text-text-secondary">
-                        {student.address}
-                      </td>
-
-                      <td
-                        dir="ltr"
-                        className="px-3 py-4 text-start text-sm whitespace-nowrap"
-                      >
-                        {student.parentWhatsApp}
-                      </td>
-
-                      {isSuperAdmin && (
-                        <td
-                          className="px-3 py-3 text-center"
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          {student.qrToken ? (
+                        <div>
+                          {isSuperAdmin ? (
                             <button
                               type="button"
-                              onClick={() => setQrStudent(student)}
-                              title={t.studentsPage.viewQrTitle}
-                              aria-label={`${t.studentsPage.viewQrTitle}: ${student.fullName}`}
-                              className="inline-flex items-center justify-center rounded-lg border border-border bg-white p-1.5 shadow-xs transition hover:border-primary"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setDetailsStudent(student);
+                              }}
+                              title={t.studentsPage.clickRowHint}
+                              className="text-start text-sm font-semibold text-text-primary transition hover:text-primary"
                             >
-                              <QRCodeSVG
-                                value={student.qrToken}
-                                size={56}
-                                level="M"
-                              />
+                              {student.fullName}
                             </button>
                           ) : (
-                            <span className="text-xs text-text-muted">
-                              {t.studentsPage.qrUnavailable}
-                            </span>
+                            <p className="text-sm font-semibold text-text-primary">
+                              {student.fullName}
+                            </p>
                           )}
-                        </td>
-                      )}
+                          <p className="mt-0.5 text-xs text-text-muted">
+                            {t.common.rollShort} {student.rollNumber}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
 
+                    <td className="px-3 py-4 text-sm text-text-secondary">
+                      {student.address}
+                    </td>
+
+                    <td
+                      dir="ltr"
+                      className="px-3 py-4 text-start text-sm whitespace-nowrap"
+                    >
+                      {student.parentWhatsApp}
+                    </td>
+
+                    {isSuperAdmin && (
                       <td
-                        className="px-4 py-4"
+                        className="px-3 py-3 text-center"
                         onClick={(event) => event.stopPropagation()}
                       >
-                        <div className="flex items-center justify-center gap-2">
-                          {!isSuperAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => setQrStudent(student)}
-                              title={t.studentsPage.viewQrTitle}
-                              aria-label={`${t.studentsPage.viewQrTitle}: ${student.fullName}`}
-                              className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-primary transition hover:bg-primary-light"
-                            >
-                              <QrCode size={14} />
-                            </button>
-                          )}
-
+                        {student.qrToken ? (
                           <button
                             type="button"
-                            onClick={() => setEditingStudent(student)}
-                            title={t.studentsPage.editStudentTitle}
-                            aria-label={`${t.studentsPage.editStudentTitle}: ${student.fullName}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-light text-primary transition hover:opacity-85"
+                            onClick={() => setQrStudent(student)}
+                            title={t.studentsPage.viewQrTitle}
+                            aria-label={`${t.studentsPage.viewQrTitle}: ${student.fullName}`}
+                            className="inline-flex items-center justify-center rounded-lg border border-border bg-white p-1.5 shadow-xs transition hover:border-primary"
                           >
-                            <Pencil size={14} />
+                            <QRCodeSVG
+                              value={student.qrToken}
+                              size={56}
+                              level="M"
+                            />
                           </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setDeletingStudent(student)}
-                            title={t.studentsPage.deleteStudentTitle}
-                            aria-label={`${t.studentsPage.deleteStudentTitle}: ${student.fullName}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 text-red-600 transition hover:bg-red-200"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
+                        ) : (
+                          <span className="text-xs text-text-muted">
+                            {t.studentsPage.qrUnavailable}
+                          </span>
+                        )}
                       </td>
-                    </tr>
+                    )}
+
+                    <td
+                      className="px-4 py-4"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setDetailsStudent(student)}
+                          title={t.studentsPage.viewDetailsTitle}
+                          aria-label={`${t.studentsPage.viewDetailsTitle}: ${student.fullName}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-blue-600 transition hover:bg-blue-100"
+                        >
+                          <Eye size={14} />
+                        </button>
+
+                        {!isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => setQrStudent(student)}
+                            title={t.studentsPage.viewQrTitle}
+                            aria-label={`${t.studentsPage.viewQrTitle}: ${student.fullName}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-primary transition hover:bg-primary-light"
+                          >
+                            <QrCode size={14} />
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setEditingStudent(student)}
+                          title={t.studentsPage.editStudentTitle}
+                          aria-label={`${t.studentsPage.editStudentTitle}: ${student.fullName}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-light text-primary transition hover:opacity-85"
+                        >
+                          <Pencil size={14} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setDeletingStudent(student)}
+                          title={t.studentsPage.deleteStudentTitle}
+                          aria-label={`${t.studentsPage.deleteStudentTitle}: ${student.fullName}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 text-red-600 transition hover:bg-red-200"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 ))}
               </tbody>
             </table>
@@ -334,7 +344,7 @@ export default function StudentList({
         />
       )}
 
-      {isSuperAdmin && detailsStudent && (
+      {detailsStudent && (
         <StudentDetailsModal
           student={detailsStudent}
           batchName={batchName}
