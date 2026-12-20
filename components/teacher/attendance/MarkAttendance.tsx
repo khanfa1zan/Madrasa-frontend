@@ -46,6 +46,9 @@ interface Student {
 
 interface MarkAttendanceProps {
   batchId: number;
+  teacherMarked?: boolean;
+  checkingTeacherAttendance?: boolean;
+  onRequireTeacherAttendance?: () => void;
 }
 
 const uniformOptions: Record<Gender, string[]> = {
@@ -67,7 +70,12 @@ function isSunday(date: string): boolean {
   return new Date(`${date}T00:00:00`).getDay() === 0;
 }
 
-export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
+export default function MarkAttendance({
+  batchId,
+  teacherMarked = true,
+  checkingTeacherAttendance = false,
+  onRequireTeacherAttendance,
+}: MarkAttendanceProps) {
   const { language, t } = useLanguage();
   const { showToast } = useToast();
   const [students, setStudents] = useState<Student[]>([]);
@@ -141,11 +149,11 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
         }),
       );
     } catch {
-      setError("Unable to load students and attendance.");
+      setError(t.attendancePage.failedLoadAttendance);
     } finally {
       setLoading(false);
     }
-  }, [batchId, language]);
+  }, [batchId, language, t.attendancePage.failedLoadAttendance]);
 
   useEffect(() => {
     loadAttendance();
@@ -205,7 +213,13 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
   async function submitAttendance() {
     if (holiday) {
-      setError("Sunday is a holiday. Attendance cannot be submitted.");
+      setError(t.attendancePage.sundayHolidayError);
+      return;
+    }
+
+    if (!checkingTeacherAttendance && !teacherMarked) {
+      setError(t.attendancePage.pleaseMarkYourAttendanceFirst);
+      onRequireTeacherAttendance?.();
       return;
     }
 
@@ -214,7 +228,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
     );
 
     if (pendingStudents.length === 0) {
-      setError("Today's attendance has already been submitted.");
+      setError(t.attendancePage.alreadySubmittedError);
       return;
     }
 
@@ -224,7 +238,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
 
     if (unmarkedStudents.length > 0) {
       setError(
-        `Please mark attendance for all students. ${unmarkedStudents.length} remaining.`,
+        `${t.attendancePage.markAllStudentsErrorPrefix} ${unmarkedStudents.length}`,
       );
       return;
     }
@@ -270,22 +284,22 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
         }),
       );
 
-      setSuccess("Attendance submitted successfully.");
+      setSuccess(t.attendancePage.attendanceSubmittedSuccess);
       showToast({
         variant: "success",
-        title: "Attendance submitted",
-        description: `Recorded attendance for ${pendingStudents.length} student(s).`,
+        title: t.attendancePage.attendanceSubmittedToastTitle,
+        description: `${t.attendancePage.attendanceSubmittedToastDescPrefix} ${pendingStudents.length}`,
       });
     } catch (err) {
-      let message = "Unable to submit attendance. Please try again.";
+      let message = t.attendancePage.unableToSubmitAttendance;
       if (err instanceof ApiError) {
         const data = err.data as { message?: string } | null;
-        message = data?.message ?? "Unable to submit attendance.";
+        message = data?.message ?? t.attendancePage.unableToSubmitAttendance;
       }
       setError(message);
       showToast({
         variant: "error",
-        title: "Attendance submission failed",
+        title: t.attendancePage.attendanceSubmitFailedTitle,
         description: message,
       });
     } finally {
@@ -311,12 +325,6 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
     (student) => !student.alreadyMarked,
   ).length;
 
-  const canSubmit =
-    pendingCount > 0 &&
-    students
-      .filter((student) => !student.alreadyMarked)
-      .every((student) => student.status !== null);
-
   if (loading) {
     return (
       <div className="space-y-4">
@@ -324,7 +332,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
         <TableSkeleton
           rows={5}
           columns={4}
-          label="Loading students and attendance..."
+          label={t.attendancePage.loadingStudentsAttendance}
         />
       </div>
     );
@@ -543,7 +551,7 @@ export default function MarkAttendance({ batchId }: MarkAttendanceProps) {
           onClick={submitAttendance}
           isLoading={submitting}
           loadingText={t.common.submitting}
-          disabled={holiday || !canSubmit}
+          disabled={holiday || pendingCount === 0}
           className="w-full rounded-2xl bg-primary px-4 py-5 text-base font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {holiday

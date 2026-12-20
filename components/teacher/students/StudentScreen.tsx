@@ -24,6 +24,9 @@ export interface Student {
   parentWhatsApp: string;
   gender: "BOY" | "GIRL";
   qrToken: string;
+  batchId?: number;
+  isActive?: boolean;
+  createdAt?: string;
 }
 
 interface Batch {
@@ -114,7 +117,9 @@ export default function StudentScreen() {
         if (!active) return;
 
         setError(
-          err instanceof Error ? err.message : "Failed to load batches.",
+          err instanceof Error
+            ? err.message
+            : t.studentsPage.failedLoadBatches,
         );
       } finally {
         if (active) setLoadingBatches(false);
@@ -164,6 +169,9 @@ export default function StudentScreen() {
           parentWhatsApp: student.parentWhatsapp,
           gender: student.gender,
           qrToken: student.qrToken,
+          batchId: student.batchId,
+          isActive: student.isActive,
+          createdAt: student.createdAt,
         }));
 
         setStudents(mappedStudents);
@@ -172,7 +180,9 @@ export default function StudentScreen() {
 
         setStudents([]);
         setError(
-          err instanceof Error ? err.message : "Failed to load students.",
+          err instanceof Error
+            ? err.message
+            : t.studentsPage.failedLoadStudents,
         );
       } finally {
         if (active) setLoadingStudents(false);
@@ -328,7 +338,7 @@ export default function StudentScreen() {
         );
       }
     } else {
-      onProgress?.("Creating student...");
+      onProgress?.(t.studentsPage.creatingStudentProgress);
       const createdStudent = await apiRequest<StudentResponse>(
         "/api/students",
         {
@@ -390,6 +400,9 @@ export default function StudentScreen() {
       parentWhatsApp: pending.student.parentWhatsapp,
       gender: pending.student.gender,
       qrToken: pending.student.qrToken,
+      batchId: pending.student.batchId,
+      isActive: pending.student.isActive,
+      createdAt: pending.student.createdAt,
     };
 
     pendingStudentRef.current = null;
@@ -428,7 +441,9 @@ export default function StudentScreen() {
       }, 3000);
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Failed to delete student.";
+        err instanceof Error
+          ? err.message
+          : t.studentsPage.failedDeleteStudent;
 
       setError(message);
       throw new Error(message);

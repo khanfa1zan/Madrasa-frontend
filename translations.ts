@@ -88,8 +88,10 @@ export const translations = {
       alreadyHaveAccount: "پہلے سے اکاؤنٹ موجود ہے؟",
       login: "لاگ ان کریں",
       resetPasswordTitle: "پاس ورڈ ری سیٹ کریں",
-      forgotSubtitle: "ری سیٹ او ٹی پی حاصل کرنے کے لیے اپنا رجسٹرڈ ای میل درج کریں۔",
-      resetSubtitle: "اپنے ای میل پر موصول ہونے والا او ٹی پی اور نیا پاس ورڈ درج کریں۔",
+      forgotSubtitle:
+        "ری سیٹ او ٹی پی حاصل کرنے کے لیے اپنا رجسٹرڈ ای میل درج کریں۔",
+      resetSubtitle:
+        "اپنے ای میل پر موصول ہونے والا او ٹی پی اور نیا پاس ورڈ درج کریں۔",
       registeredEmailPlaceholder: "اپنا رجسٹرڈ ای میل درج کریں",
       otpLabel: "6 ہندسوں کا او ٹی پی",
       otpPlaceholder: "او ٹی پی درج کریں",
@@ -176,7 +178,8 @@ export const translations = {
     studentsPage: {
       title: "تمام طلبہ",
       superAdminSubtitle: "تمام بیچز کے طلبہ دیکھیں اور ان کا انتظام کریں۔",
-      teacherSubtitle: "اپنے تفویض شدہ بیچ کے طلبہ دیکھیں اور ان کا انتظام کریں۔",
+      teacherSubtitle:
+        "اپنے تفویض شدہ بیچ کے طلبہ دیکھیں اور ان کا انتظام کریں۔",
       selectedBatch: "منتخب بیچ",
       addStudent: "+ طالب علم شامل کریں",
       studentsFound: "طلبہ ملے",
@@ -437,7 +440,8 @@ export const translations = {
       createAccount: "Account banayein",
       registerSubtitle: "Madrasa Management System ke liye register karein",
       registrationSubmitted: "Registration submit ho gayi",
-      awaitingApproval: "Aapka account Super Admin ki approval ka wait kar raha hai.",
+      awaitingApproval:
+        "Aapka account Super Admin ki approval ka wait kar raha hai.",
       goToLogin: "Login par jayein",
       registerGoogleHint: "Apne Google account se turant register karein.",
       orRegisterEmail: "YA EMAIL SE REGISTER KAREIN",
@@ -449,7 +453,8 @@ export const translations = {
       alreadyHaveAccount: "Pehle se account hai?",
       login: "Login karein",
       resetPasswordTitle: "Password reset karein",
-      forgotSubtitle: "Reset OTP paane ke liye apna registered email enter karein.",
+      forgotSubtitle:
+        "Reset OTP paane ke liye apna registered email enter karein.",
       resetSubtitle:
         "Email par aaya hua OTP enter karein aur naya password choose karein.",
       registeredEmailPlaceholder: "Apna registered email enter karein",
@@ -511,7 +516,8 @@ export const translations = {
     },
     registrationPage: {
       title: "Registration requests",
-      subtitle: "Naye account ki registration requests check aur manage karein.",
+      subtitle:
+        "Naye account ki registration requests check aur manage karein.",
       pendingRequests: "Pending requests",
       noPendingRequests: "Koi pending request nahi hai",
       newRequestsHint: "Nayi registration requests yahan dikhenge.",
@@ -537,8 +543,10 @@ export const translations = {
     },
     studentsPage: {
       title: "Saare students",
-      superAdminSubtitle: "Sabhi batches ke students dekhein aur manage karein.",
-      teacherSubtitle: "Apne assigned batch ke students dekhein aur manage karein.",
+      superAdminSubtitle:
+        "Sabhi batches ke students dekhein aur manage karein.",
+      teacherSubtitle:
+        "Apne assigned batch ke students dekhein aur manage karein.",
       selectedBatch: "Selected batch",
       addStudent: "+ Student add karein",
       studentsFound: "Students mile",
@@ -608,7 +616,8 @@ export const translations = {
       markAttendancePrompt: "Apni attendance mark karein.",
       markingAttendance: "Aapki attendance mark ho rahi hai...",
       markedPresent: "Aapki attendance PRESENT mark ho gayi hai.",
-      markBeforeStudents: "Students ki attendance mark karne se pehle apni attendance mark karein.",
+      markBeforeStudents:
+        "Students ki attendance mark karne se pehle apni attendance mark karein.",
       tabMark: "Mark karein",
       tabView: "Dekhein",
       tabQr: "QR scanner",

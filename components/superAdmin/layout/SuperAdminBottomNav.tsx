@@ -175,43 +175,50 @@ import {
   Wallet,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-
-const navigation = [
-  {
-    label: "Overview",
-    href: "/super-admin",
-    icon: LayoutDashboard,
-    requiresBatch: false,
-  },
-  {
-    label: "Batches",
-    href: "/super-admin/batches",
-    icon: Layers,
-    requiresBatch: false,
-  },
-  {
-    label: "Students",
-    href: "/super-admin/students",
-    icon: Users,
-    requiresBatch: true,
-  },
-  {
-    label: "Attendance",
-    href: "/super-admin/attendance",
-    icon: CalendarCheck,
-    requiresBatch: true,
-  },
-  {
-    label: "Fees",
-    href: "/super-admin/fees",
-    icon: Wallet,
-    requiresBatch: true,
-  },
-];
+import { useLanguage } from "@/providers/LanguageProvider";
 
 export default function SuperAdminBottomNav() {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+
+  const navigation = [
+    {
+      key: "Overview",
+      label: t.nav.overview,
+      href: "/super-admin",
+      icon: LayoutDashboard,
+      requiresBatch: false,
+    },
+    {
+      key: "Batches",
+      label: t.nav.batches,
+      href: "/super-admin/batches",
+      icon: Layers,
+      requiresBatch: false,
+    },
+    {
+      key: "Students",
+      label: t.nav.students,
+      href: "/super-admin/students",
+      icon: Users,
+      requiresBatch: true,
+    },
+    {
+      key: "Attendance",
+      label: t.nav.attendance,
+      href: "/super-admin/attendance",
+      icon: CalendarCheck,
+      requiresBatch: true,
+    },
+    {
+      key: "Fees",
+      label: t.nav.fees,
+      href: "/super-admin/fees",
+      icon: Wallet,
+      requiresBatch: true,
+    },
+  ];
 
   const batchMatch = pathname.match(/^\/super-admin\/batches\/([^/?#]+)/);
   const pathBatchId = batchMatch?.[1] ?? null;
@@ -235,10 +242,10 @@ export default function SuperAdminBottomNav() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-[#0A452E] px-2   md:px-5 py-3 text-sm font-medium text-white shadow-xl"
+            className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-[#0A452E] px-4 py-3 text-sm font-medium text-white shadow-xl md:px-5"
             role="status"
           >
-            Please select a batch first.
+            {t.common.pleaseSelectBatchFirst}
           </motion.div>
         )}
       </AnimatePresence>
@@ -258,7 +265,7 @@ export default function SuperAdminBottomNav() {
             );
 
             const selected =
-              item.label === "Fees" && isBatchWorkspace
+              item.key === "Fees" && isBatchWorkspace
                 ? true
                 : item.href === "/super-admin"
                   ? pathname === item.href

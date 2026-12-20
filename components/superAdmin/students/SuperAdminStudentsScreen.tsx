@@ -168,6 +168,9 @@ export default function SuperAdminStudentsScreen() {
           parentWhatsApp: student.parentWhatsapp,
           gender: student.gender,
           qrToken: student.qrToken,
+          batchId: student.batchId,
+          isActive: student.isActive,
+          createdAt: student.createdAt,
         }));
 
         setStudents(mappedStudents);
@@ -176,7 +179,9 @@ export default function SuperAdminStudentsScreen() {
 
         setStudents([]);
         setError(
-          err instanceof Error ? err.message : "Failed to load students.",
+          err instanceof Error
+            ? err.message
+            : t.studentsPage.failedLoadStudents,
         );
       } finally {
         if (active) setLoadingStudents(false);
@@ -215,7 +220,7 @@ export default function SuperAdminStudentsScreen() {
   // Edit student
   async function handleEditStudent(updatedStudent: Student): Promise<void> {
     if (selectedBatchId === null) {
-      throw new Error("Please select a batch first.");
+      throw new Error(t.common.pleaseSelectBatchFirst);
     }
 
     setError("");
@@ -315,7 +320,7 @@ export default function SuperAdminStudentsScreen() {
     onProgress?: (statusText: string) => void,
   ) {
     if (selectedBatchId === null) {
-      throw new Error("Please select a batch first.");
+      throw new Error(t.common.pleaseSelectBatchFirst);
     }
 
     let pending = pendingStudentRef.current;
@@ -339,7 +344,7 @@ export default function SuperAdminStudentsScreen() {
         );
       }
     } else {
-      onProgress?.("Creating student...");
+      onProgress?.(t.studentsPage.creatingStudentProgress);
       const createdStudent = await apiRequest<StudentResponse>(
         "/api/students",
         {
@@ -400,6 +405,9 @@ export default function SuperAdminStudentsScreen() {
       parentWhatsApp: pending.student.parentWhatsapp,
       gender: pending.student.gender,
       qrToken: pending.student.qrToken,
+      batchId: pending.student.batchId,
+      isActive: pending.student.isActive,
+      createdAt: pending.student.createdAt,
     };
 
     pendingStudentRef.current = null;
@@ -438,7 +446,9 @@ export default function SuperAdminStudentsScreen() {
       }, 3000);
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Failed to delete student.";
+        err instanceof Error
+          ? err.message
+          : t.studentsPage.failedDeleteStudent;
 
       setError(message);
       throw new Error(message);
@@ -512,6 +522,9 @@ export default function SuperAdminStudentsScreen() {
           <LoadingReveal>
             <StudentList
               displayMode="superAdmin"
+              batchName={
+                batches.find((batch) => batch.id === selectedBatchId)?.batchName
+              }
               students={filteredStudents}
               search={search}
               onSearchChange={setSearch}

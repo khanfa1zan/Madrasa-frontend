@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { subscribeColdStartStatus } from "@/lib/api/api-client";
+import { useLanguage } from "@/providers/LanguageProvider";
 import Spinner from "./Spinner";
 
 /**
@@ -10,6 +11,7 @@ import Spinner from "./Spinner";
  * and requests are automatically retrying.
  */
 export default function ColdStartBanner() {
+  const { t } = useLanguage();
   const shouldReduceMotion = useReducedMotion();
   const [isStarting, setIsStarting] = useState(false);
 
@@ -33,10 +35,7 @@ export default function ColdStartBanner() {
         >
           <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-[#0F5A3E]/25 bg-surface px-4 py-3 text-sm font-medium text-text-primary shadow-xl">
             <Spinner size="sm" className="text-primary" />
-            <span>
-              Application is starting. This may take a few moments. Please
-              wait...
-            </span>
+            <span>{t.common.coldStartMessage}</span>
           </div>
         </motion.div>
       )}

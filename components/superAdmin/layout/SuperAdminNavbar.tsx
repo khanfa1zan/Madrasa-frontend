@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Bell,
   UserRound,
@@ -42,8 +43,10 @@ export default function SuperAdminNavbar() {
   const [isLoadingProfile, setIsLoadingProfile] = useState(false);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
 
-  // Fetch pending registration requests count
+  // Fetch pending registration requests count & prefetch requests route
   useEffect(() => {
+    router.prefetch("/super-admin/registration-requests");
+
     async function fetchPendingRequests() {
       try {
         const data = await apiRequest<RegistrationRequest[]>(
@@ -57,15 +60,31 @@ export default function SuperAdminNavbar() {
 
     fetchPendingRequests();
 
+    const handleCountUpdate = (event: Event) => {
+      const customEvent = event as CustomEvent<{ count: number }>;
+      if (typeof customEvent.detail?.count === "number") {
+        setPendingRequestsCount(customEvent.detail.count);
+      } else {
+        void fetchPendingRequests();
+      }
+    };
+
+    window.addEventListener(
+      "madrasa:registration-requests-updated",
+      handleCountUpdate,
+    );
+
     // Poll for updates every 30 seconds
     const interval = setInterval(fetchPendingRequests, 30000);
 
-    return () => clearInterval(interval);
-  }, []);
-
-  const handleNotificationClick = () => {
-    router.push("/super-admin/registration-requests");
-  };
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener(
+        "madrasa:registration-requests-updated",
+        handleCountUpdate,
+      );
+    };
+  }, [router]);
 
   const handleEditProfile = async () => {
     setIsProfileOpen(false);
@@ -77,7 +96,7 @@ export default function SuperAdminNavbar() {
       setIsEditProfileOpen(true);
     } catch (err) {
       window.alert(
-        err instanceof Error ? err.message : "Unable to load profile.",
+        err instanceof Error ? err.message : t.profilePage.failedToLoadProfile,
       );
     } finally {
       setIsLoadingProfile(false);
@@ -133,9 +152,9 @@ export default function SuperAdminNavbar() {
           <div className="flex items-center gap-2 sm:gap-3">
             <LanguageToggle />
 
-            <button
-              type="button"
-              onClick={handleNotificationClick}
+            <Link
+              href="/super-admin/registration-requests"
+              prefetch
               aria-label={t.nav.registrationRequests}
               className="relative flex h-10 w-10 items-center justify-center rounded-full text-text-muted transition hover:bg-background hover:text-primary"
             >
@@ -145,7 +164,7 @@ export default function SuperAdminNavbar() {
                   {pendingRequestsCount > 99 ? "99+" : pendingRequestsCount}
                 </span>
               )}
-            </button>
+            </Link>
 
             <div className="relative" ref={profileRef}>
               <button

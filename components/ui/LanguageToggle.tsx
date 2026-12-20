@@ -12,8 +12,10 @@ export default function LanguageToggle() {
 
   return (
     <button
+      type="button"
+      dir="ltr"
       onClick={toggleLanguage}
-      className="relative flex h-9 w-16 items-center rounded-full bg-surface-muted border border-border transition-colors hover:bg-background"
+      className="relative flex h-9 w-16 items-center rounded-full border border-border bg-surface-muted transition-colors hover:bg-background"
       aria-label="Toggle language"
     >
       <motion.div

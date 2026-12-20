@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Search, Trash2, Users } from "lucide-react";
+import { Pencil, QrCode, Search, Trash2, Users } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import type { Student } from "@/components/teacher/students/StudentScreen";
+import StudentDetailsModal from "@/components/superAdmin/students/StudentDetailsModal";
 import DeleteStudentModal from "@/components/teacher/students/DeleteStudentModal";
 import AddStudentModal, {
   type AddStudentData,
@@ -24,6 +25,7 @@ interface StudentListProps {
   onEditStudent: (student: Student) => Promise<void>;
   onDeleteStudent: (studentId: number) => Promise<void>;
   displayMode?: "teacher" | "superAdmin";
+  batchName?: string;
 }
 
 export default function StudentList({
@@ -34,10 +36,12 @@ export default function StudentList({
   onEditStudent,
   onDeleteStudent,
   displayMode = "teacher",
+  batchName,
 }: StudentListProps) {
   const { t } = useLanguage();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [qrStudent, setQrStudent] = useState<Student | null>(null);
+  const [detailsStudent, setDetailsStudent] = useState<Student | null>(null);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [deletingStudent, setDeletingStudent] = useState<Student | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -173,19 +177,17 @@ export default function StudentList({
               </thead>
 
               <tbody className="divide-y divide-border">
-                {students.map((student, index) => {
-                  const initials = student.fullName
-                    .split(" ")
-                    .filter(Boolean)
-                    .map((part) => part[0])
-                    .join("")
-                    .slice(0, 2)
-                    .toUpperCase();
-
-                  return (
+                {students.map((student, index) => (
                     <tr
                       key={student.id}
-                      className="transition hover:bg-surface-muted/60"
+                      onClick={
+                        isSuperAdmin
+                          ? () => setDetailsStudent(student)
+                          : undefined
+                      }
+                      className={`transition hover:bg-surface-muted/60 ${
+                        isSuperAdmin ? "cursor-pointer" : ""
+                      }`}
                     >
                       <td className="px-4 py-4 text-center text-sm font-semibold text-primary">
                         {String(index + 1).padStart(2, "0")}
@@ -193,23 +195,31 @@ export default function StudentList({
 
                       <td className="px-3 py-4">
                         <div className="flex items-center gap-2.5">
-                          {isSuperAdmin ? (
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary">
-                              {initials}
-                            </div>
-                          ) : (
-                            <StudentPhotoAvatar
-                              studentId={student.id}
-                              fullName={student.fullName}
-                              size="sm"
-                              className="border border-border"
-                            />
-                          )}
+                          <StudentPhotoAvatar
+                            studentId={student.id}
+                            fullName={student.fullName}
+                            size="sm"
+                            className="border border-border"
+                          />
 
                           <div>
-                            <p className="text-sm font-semibold text-text-primary">
-                              {student.fullName}
-                            </p>
+                            {isSuperAdmin ? (
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setDetailsStudent(student);
+                                }}
+                                title={t.studentsPage.clickRowHint}
+                                className="text-start text-sm font-semibold text-text-primary transition hover:text-primary"
+                              >
+                                {student.fullName}
+                              </button>
+                            ) : (
+                              <p className="text-sm font-semibold text-text-primary">
+                                {student.fullName}
+                              </p>
+                            )}
                             <p className="mt-0.5 text-xs text-text-muted">
                               {t.common.rollShort} {student.rollNumber}
                             </p>
@@ -229,7 +239,10 @@ export default function StudentList({
                       </td>
 
                       {isSuperAdmin && (
-                        <td className="px-3 py-3 text-center">
+                        <td
+                          className="px-3 py-3 text-center"
+                          onClick={(event) => event.stopPropagation()}
+                        >
                           {student.qrToken ? (
                             <button
                               type="button"
@@ -252,8 +265,23 @@ export default function StudentList({
                         </td>
                       )}
 
-                      <td className="px-4 py-4">
+                      <td
+                        className="px-4 py-4"
+                        onClick={(event) => event.stopPropagation()}
+                      >
                         <div className="flex items-center justify-center gap-2">
+                          {!isSuperAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setQrStudent(student)}
+                              title={t.studentsPage.viewQrTitle}
+                              aria-label={`${t.studentsPage.viewQrTitle}: ${student.fullName}`}
+                              className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-primary transition hover:bg-primary-light"
+                            >
+                              <QrCode size={14} />
+                            </button>
+                          )}
+
                           <button
                             type="button"
                             onClick={() => setEditingStudent(student)}
@@ -276,8 +304,7 @@ export default function StudentList({
                         </div>
                       </td>
                     </tr>
-                  );
-                })}
+                ))}
               </tbody>
             </table>
           </div>
@@ -304,6 +331,14 @@ export default function StudentList({
           qrToken={qrStudent.qrToken}
           studentName={qrStudent.fullName}
           onClose={() => setQrStudent(null)}
+        />
+      )}
+
+      {isSuperAdmin && detailsStudent && (
+        <StudentDetailsModal
+          student={detailsStudent}
+          batchName={batchName}
+          onClose={() => setDetailsStudent(null)}
         />
       )}
 

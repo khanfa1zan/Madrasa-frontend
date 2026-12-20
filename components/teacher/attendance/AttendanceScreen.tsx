@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 
 import { apiRequest, ApiError } from "@/lib/api/api-client";
@@ -33,9 +33,12 @@ export default function AttendanceScreen() {
 
   const [activeTab, setActiveTab] = useState<AttendanceTab>("QR");
   const [teacherMarked, setTeacherMarked] = useState(false);
+  const [highlightTeacherCard, setHighlightTeacherCard] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const teacherCardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!batchId || Number.isNaN(batchId)) {
@@ -48,6 +51,7 @@ export default function AttendanceScreen() {
     async function fetchTeacherAttendance() {
       setIsLoading(true);
       setError(null);
+      setHighlightTeacherCard(false);
 
       try {
         const response = await apiRequest<boolean>(
@@ -61,8 +65,8 @@ export default function AttendanceScreen() {
         if (!cancelled) {
           setError(
             err instanceof ApiError
-              ? `Unable to load teacher attendance (${err.status}).`
-              : "Unable to connect to the server.",
+              ? `${t.attendancePage.failedTeacherAttendanceCheck} (${err.status})`
+              : t.attendancePage.failedTeacherAttendanceCheck,
           );
         }
       } finally {
@@ -75,7 +79,7 @@ export default function AttendanceScreen() {
     return () => {
       cancelled = true;
     };
-  }, [batchId]);
+  }, [batchId, t.attendancePage.failedTeacherAttendanceCheck]);
 
   async function handleTeacherAttendance() {
     if (teacherMarked || isSubmitting) return;
@@ -89,25 +93,39 @@ export default function AttendanceScreen() {
       });
 
       setTeacherMarked(true);
+      setHighlightTeacherCard(false);
       showToast({
         variant: "success",
-        title: "Teacher attendance marked",
-        description: "You are marked PRESENT for this batch.",
+        title: t.attendancePage.yourAttendanceMarkedToastTitle,
+        description: t.attendancePage.yourAttendanceMarkedToastDesc,
       });
     } catch (err) {
       const message =
         err instanceof ApiError
-          ? `Unable to mark attendance (${err.status}).`
-          : "Unable to connect to the server.";
+          ? `${t.attendancePage.failedTeacherAttendanceTitle} (${err.status})`
+          : t.attendancePage.failedTeacherAttendanceTitle;
       setError(message);
       showToast({
         variant: "error",
-        title: "Failed to mark attendance",
+        title: t.attendancePage.failedTeacherAttendanceTitle,
         description: message,
       });
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  function handleRequireTeacherAttendance() {
+    setHighlightTeacherCard(true);
+    teacherCardRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+    showToast({
+      variant: "info",
+      title: t.attendancePage.qrTeacherFirstTitle,
+      description: t.attendancePage.pleaseMarkYourAttendanceFirst,
+    });
   }
 
   if (!batchId || Number.isNaN(batchId)) {
@@ -119,9 +137,9 @@ export default function AttendanceScreen() {
   }
 
   const tabs: { label: string; value: AttendanceTab }[] = [
-    { label: "QR Scanner", value: "QR" },
-    { label: "Mark Attendance", value: "MARK" },
-    { label: "View Attendance", value: "VIEW" },
+    { label: t.attendancePage.tabQr, value: "QR" },
+    { label: t.attendancePage.tabMark, value: "MARK" },
+    { label: t.attendancePage.tabView, value: "VIEW" },
   ];
 
   return (
@@ -135,11 +153,25 @@ export default function AttendanceScreen() {
 
       {/* Teacher attendance */}
       <div
+        ref={teacherCardRef}
         aria-busy={isLoading || isSubmitting}
-        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4"
+        className={`scroll-mt-24 flex items-center justify-between gap-3 rounded-xl p-4 transition-all duration-300 ${
+          isLoading || teacherMarked
+            ? "border border-border bg-surface"
+            : highlightTeacherCard
+              ? "border-2 border-primary bg-primary-light/85 shadow-md ring-4 ring-primary/25"
+              : "border-2 border-primary/50 bg-primary-light/40 shadow-xs"
+        }`}
       >
-        <div>
-          <p className="text-sm font-semibold">
+        <label
+          htmlFor="teacher-attendance-checkbox"
+          className={`min-w-0 flex-1 ${
+            isLoading || isSubmitting || teacherMarked || !!error
+              ? "cursor-default"
+              : "cursor-pointer"
+          }`}
+        >
+          <p className="text-sm font-semibold text-text-primary">
             {user?.fullName ?? t.common.teacherRole} {t.common.hazratSuffix},{" "}
             {t.attendancePage.markAttendancePrompt}
           </p>
@@ -149,7 +181,13 @@ export default function AttendanceScreen() {
               <Skeleton className="h-3.5 w-44" />
             </div>
           ) : (
-            <p className="mt-1 text-xs text-text-muted">
+            <p
+              className={`mt-1 text-xs ${
+                teacherMarked
+                  ? "font-medium text-primary"
+                  : "font-medium text-primary-dark"
+              }`}
+            >
               {isSubmitting
                 ? t.attendancePage.markingAttendance
                 : teacherMarked
@@ -157,18 +195,19 @@ export default function AttendanceScreen() {
                   : t.attendancePage.markBeforeStudents}
             </p>
           )}
-        </div>
+        </label>
 
         {isSubmitting ? (
           <Spinner size="sm" className="shrink-0 text-primary" />
         ) : (
           <input
+            id="teacher-attendance-checkbox"
             type="checkbox"
             checked={teacherMarked}
             disabled={isLoading || isSubmitting || teacherMarked || !!error}
             onChange={handleTeacherAttendance}
-            className="h-5 w-5 shrink-0 accent-primary disabled:cursor-not-allowed"
-            aria-label="Mark teacher attendance"
+            className="h-5 w-5 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
+            aria-label={t.attendancePage.markAttendanceCta}
           />
         )}
       </div>
@@ -195,14 +234,21 @@ export default function AttendanceScreen() {
 
       {activeTab === "VIEW" && <ViewAttendance batchId={batchId} />}
 
-      {activeTab === "MARK" && <MarkAttendance batchId={batchId} />}
+      {activeTab === "MARK" && (
+        <MarkAttendance
+          batchId={batchId}
+          teacherMarked={teacherMarked}
+          checkingTeacherAttendance={isLoading}
+          onRequireTeacherAttendance={handleRequireTeacherAttendance}
+        />
+      )}
 
       {activeTab === "QR" &&
         (isLoading ? (
           <ListSkeleton
             count={2}
             variant="compact"
-            label="Checking teacher attendance..."
+            label={t.common.loading}
           />
         ) : teacherMarked ? (
           <QRAttendance batchId={batchId} />

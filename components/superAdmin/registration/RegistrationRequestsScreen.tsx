@@ -10,6 +10,7 @@ import {
   Skeleton,
 } from "@/components/ui/Skeleton";
 import { useAppSelector } from "@/lib/store/hooks";
+import { useLanguage } from "@/providers/LanguageProvider";
 import { useToast } from "@/providers/ToastProvider";
 
 interface RegistrationRequest {
@@ -33,6 +34,7 @@ interface ApproveRegistrationResponse {
 type UserRole = "ADMIN" | "TEACHER";
 
 export default function RegistrationRequestsScreen() {
+  const { language, t } = useLanguage();
   const { showToast } = useToast();
   const [requests, setRequests] = useState<RegistrationRequest[]>([]);
   const [selectedRoles, setSelectedRoles] = useState<Record<number, UserRole>>(
@@ -85,21 +87,23 @@ export default function RegistrationRequestsScreen() {
       const teacherName = assignmentTeacher.fullName;
       setAssignmentTeacher(null);
       setSelectedBatchIds([]);
-      setSuccess("Teacher assigned to selected batches successfully.");
+      setSuccess(
+        `${teacherName} — ${t.registrationPage.teacherApprovedDesc}`,
+      );
       showToast({
         variant: "success",
-        title: "Batches assigned",
-        description: `${teacherName} assigned to ${selectedBatchIds.length} batch(es).`,
+        title: t.registrationPage.teacherApprovedToast,
+        description: `${teacherName} · ${t.registrationPage.teacherApprovedDesc}`,
       });
     } catch (err) {
       const message =
         err instanceof Error
           ? err.message
-          : "Failed to assign teacher to batches.";
+          : t.registrationPage.failedToAssignBatches;
       setError(message);
       showToast({
         variant: "error",
-        title: "Batch assignment failed",
+        title: t.registrationPage.failedToAssignBatches,
         description: message,
       });
     } finally {
@@ -116,16 +120,21 @@ export default function RegistrationRequestsScreen() {
       );
 
       setRequests(data);
+      window.dispatchEvent(
+        new CustomEvent("madrasa:registration-requests-updated", {
+          detail: { count: data.length },
+        }),
+      );
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Failed to load registration requests.",
+          : t.registrationPage.failedToLoadRequests,
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t.registrationPage.failedToLoadRequests]);
   const fetchAvailableBatches = async () => {
     try {
       setBatchLoading(true);
@@ -134,7 +143,9 @@ export default function RegistrationRequestsScreen() {
 
       setBatches(data.filter((batch) => batch.isActive));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load batches.");
+      setError(
+        err instanceof Error ? err.message : t.batchesPage.failedToLoadBatches,
+      );
     } finally {
       setBatchLoading(false);
     }
@@ -145,12 +156,17 @@ export default function RegistrationRequestsScreen() {
 
     if (!isAuthenticated) {
       setLoading(false);
-      setError("Please login to access registration requests.");
+      setError(t.registrationPage.failedToLoadRequests);
       return;
     }
 
     void fetchRequests();
-  }, [isInitialized, isAuthenticated, fetchRequests]);
+  }, [
+    isInitialized,
+    isAuthenticated,
+    fetchRequests,
+    t.registrationPage.failedToLoadRequests,
+  ]);
 
   async function handleApprove(requestId: number) {
     if (processingAction !== null) return;
@@ -170,17 +186,33 @@ export default function RegistrationRequestsScreen() {
           body: JSON.stringify({ role: selectedRole }),
         },
       );
-      setRequests((previous) =>
-        previous.filter((item) => item.id !== requestId),
-      );
+      setRequests((previous) => {
+        const next = previous.filter((item) => item.id !== requestId);
+        window.dispatchEvent(
+          new CustomEvent("madrasa:registration-requests-updated", {
+            detail: { count: next.length },
+          }),
+        );
+        return next;
+      });
 
-      setSuccess("Registration request approved successfully.");
+      const roleLabel =
+        selectedRole === "TEACHER"
+          ? t.registrationPage.teacher
+          : t.registrationPage.admin;
+      const approvalTitle =
+        selectedRole === "TEACHER"
+          ? t.registrationPage.teacherApprovedToast
+          : t.registrationPage.adminApprovedToast;
+      const approvalDesc = request
+        ? `${request.fullName} (${roleLabel}) — ${t.registrationPage.approvedToastDesc}`
+        : undefined;
+
+      setSuccess(approvalDesc ?? approvalTitle);
       showToast({
         variant: "success",
-        title: "Request approved",
-        description: request
-          ? `${request.fullName} approved as ${selectedRole}.`
-          : undefined,
+        title: approvalTitle,
+        description: approvalDesc,
       });
 
       if (selectedRole === "TEACHER" && request) {
@@ -194,11 +226,11 @@ export default function RegistrationRequestsScreen() {
       }
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Failed to approve request.";
+        err instanceof Error ? err.message : t.registrationPage.failedToApprove;
       setError(message);
       showToast({
         variant: "error",
-        title: "Approval failed",
+        title: t.registrationPage.failedToApprove,
         description: message,
       });
     } finally {
@@ -214,26 +246,41 @@ export default function RegistrationRequestsScreen() {
       setError("");
       setSuccess("");
 
+      const rejectedRequest = requests.find((item) => item.id === requestId);
+
       await apiRequest(
         `/api/super-admin/registration-requests/${requestId}/reject`,
         { method: "PATCH" },
       );
 
-      setRequests((previous) =>
-        previous.filter((request) => request.id !== requestId),
+      setRequests((previous) => {
+        const next = previous.filter((request) => request.id !== requestId);
+        window.dispatchEvent(
+          new CustomEvent("madrasa:registration-requests-updated", {
+            detail: { count: next.length },
+          }),
+        );
+        return next;
+      });
+      setSuccess(
+        rejectedRequest
+          ? `${rejectedRequest.fullName} — ${t.registrationPage.requestRejectedDesc}`
+          : t.registrationPage.requestRejectedToast,
       );
-      setSuccess("Registration request rejected successfully.");
       showToast({
         variant: "info",
-        title: "Request rejected",
+        title: t.registrationPage.requestRejectedToast,
+        description: rejectedRequest
+          ? `${rejectedRequest.fullName} — ${t.registrationPage.requestRejectedDesc}`
+          : undefined,
       });
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Failed to reject request.";
+        err instanceof Error ? err.message : t.registrationPage.failedToReject;
       setError(message);
       showToast({
         variant: "error",
-        title: "Rejection failed",
+        title: t.registrationPage.failedToReject,
         description: message,
       });
     } finally {
@@ -246,15 +293,15 @@ export default function RegistrationRequestsScreen() {
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: "easeOut" }}
-      className="fix space-y-5 pt-5 pb-[calc(6.5rem+env(safe-area-inset-bottom))]"
+      className="fix space-y-5 pt-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))]"
     >
       {/* Header */}
       <div>
         <h1 className="text-xl font-bold text-text-primary">
-          Registration Requests
+          {t.registrationPage.title}
         </h1>
         <p className="mt-1 text-sm text-text-muted">
-          Review and manage new account registration requests.
+          {t.registrationPage.subtitle}
         </p>
       </div>
 
@@ -265,7 +312,9 @@ export default function RegistrationRequestsScreen() {
         transition={{ delay: 0.1, duration: 0.3 }}
         className="rounded-xl border border-border bg-surface p-4 shadow-sm"
       >
-        <p className="text-sm text-text-muted">Pending Requests</p>
+        <p className="text-sm text-text-muted">
+          {t.registrationPage.pendingRequests}
+        </p>
         {loading ? (
           <Skeleton className="mt-1.5 h-8 w-12" />
         ) : (
@@ -307,7 +356,7 @@ export default function RegistrationRequestsScreen() {
         <ListSkeleton
           count={3}
           variant="card"
-          label="Loading registration requests..."
+          label={t.registrationPage.loadingRequests}
         />
       ) : requests.length === 0 ? (
         <LoadingReveal>
@@ -317,10 +366,10 @@ export default function RegistrationRequestsScreen() {
             className="rounded-xl border border-border bg-surface p-8 text-center shadow-sm"
           >
             <p className="font-semibold text-text-primary">
-              No pending requests
+              {t.registrationPage.noPendingRequests}
             </p>
             <p className="mt-1 text-sm text-text-muted">
-              New registration requests will appear here.
+              {t.registrationPage.newRequestsHint}
             </p>
           </motion.div>
         </LoadingReveal>
@@ -349,18 +398,23 @@ export default function RegistrationRequestsScreen() {
                       {request.fullName}
                     </h2>
 
-                    <p className="mt-1 break-all text-sm text-text-secondary">
+                    <p
+                      dir="ltr"
+                      className="mt-1 w-fit break-all text-sm text-text-secondary"
+                    >
                       {request.email}
                     </p>
 
                     <p className="mt-2 text-xs text-text-muted">
-                      Submitted:{" "}
-                      {new Date(request.createdAt).toLocaleDateString()}
+                      {t.registrationPage.submitted}{" "}
+                      {new Date(request.createdAt).toLocaleDateString(
+                        language === "ur" ? "ur-PK" : "en-IN",
+                      )}
                     </p>
                   </div>
 
                   <span className="w-fit rounded-full bg-primary-light px-3 py-1 text-xs font-medium text-primary-dark">
-                    Pending
+                    {t.registrationPage.pending}
                   </span>
                 </div>
 
@@ -377,11 +431,11 @@ export default function RegistrationRequestsScreen() {
                     disabled={processingAction?.id === request.id}
                     className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary outline-none transition focus:border-primary sm:w-auto"
                   >
-                    <option value="TEACHER">Teacher</option>
-                    <option value="ADMIN">Admin</option>
+                    <option value="TEACHER">{t.registrationPage.teacher}</option>
+                    <option value="ADMIN">{t.registrationPage.admin}</option>
                   </select>
 
-                  <div className="flex gap-2 sm:ml-auto">
+                  <div className="flex gap-2 sm:ms-auto">
                     <LoadingButton
                       type="button"
                       onClick={() => handleReject(request.id)}
@@ -389,11 +443,11 @@ export default function RegistrationRequestsScreen() {
                         processingAction?.id === request.id &&
                         processingAction.type === "reject"
                       }
-                      loadingText="Rejecting..."
+                      loadingText={t.registrationPage.rejecting}
                       disabled={processingAction !== null}
                       className="flex-1 rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50 sm:flex-none"
                     >
-                      Reject
+                      {t.registrationPage.reject}
                     </LoadingButton>
 
                     <LoadingButton
@@ -403,11 +457,11 @@ export default function RegistrationRequestsScreen() {
                         processingAction?.id === request.id &&
                         processingAction.type === "approve"
                       }
-                      loadingText="Approving..."
+                      loadingText={t.registrationPage.approving}
                       disabled={processingAction !== null}
                       className="flex-1 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:opacity-50 sm:flex-none"
                     >
-                      Approve
+                      {t.registrationPage.approve}
                     </LoadingButton>
                   </div>
                 </div>
@@ -431,12 +485,12 @@ export default function RegistrationRequestsScreen() {
               className="w-full max-w-md rounded-2xl bg-surface p-5 shadow-xl"
             >
               <h2 className="text-lg font-bold text-text-primary">
-                Assign Batches
+                {t.registrationPage.assignBatchesTitle}
               </h2>
 
               <p className="mt-1 text-sm text-text-secondary">
-                {assignmentTeacher.fullName} has been approved as a teacher.
-                Select batches to assign.
+                {assignmentTeacher.fullName}{" "}
+                {t.registrationPage.approvedTeacherHint}
               </p>
 
               <div className="mt-5 max-h-64 space-y-2 overflow-y-auto">
@@ -444,11 +498,11 @@ export default function RegistrationRequestsScreen() {
                   <ListSkeleton
                     count={3}
                     variant="checkbox"
-                    label="Loading batches..."
+                    label={t.common.loading}
                   />
                 ) : batches.length === 0 ? (
                   <p className="py-5 text-center text-sm text-text-muted">
-                    No active batches available.
+                    {t.common.noActiveBatchesFound}
                   </p>
                 ) : (
                   batches.map((batch) => (
@@ -468,7 +522,7 @@ export default function RegistrationRequestsScreen() {
                         <p className="text-sm font-semibold text-text-primary">
                           {batch.batchName}
                         </p>
-                        <p className="text-xs text-text-muted">
+                        <p dir="ltr" className="w-fit text-xs text-text-muted">
                           {batch.startTime} - {batch.endTime}
                         </p>
                       </div>
@@ -487,18 +541,18 @@ export default function RegistrationRequestsScreen() {
                   disabled={assigning}
                   className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-50"
                 >
-                  Skip for Now
+                  {t.registrationPage.skipForNow}
                 </button>
 
                 <LoadingButton
                   type="button"
                   onClick={handleAssignBatches}
                   isLoading={assigning}
-                  loadingText="Assigning..."
+                  loadingText={t.registrationPage.assigning}
                   disabled={batchLoading || selectedBatchIds.length === 0}
                   className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
                 >
-                  Assign Batches
+                  {t.registrationPage.assignBatchesButton}
                 </LoadingButton>
               </div>
             </motion.div>

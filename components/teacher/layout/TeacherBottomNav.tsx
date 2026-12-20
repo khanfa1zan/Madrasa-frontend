@@ -11,34 +11,46 @@ import {
   Wallet,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-
-const navItems = [
-  { label: "Batches", href: "/teacher", icon: Layers, requiresBatch: false },
-  {
-    label: "Students",
-    href: "/teacher/students",
-    icon: Users,
-    requiresBatch: true,
-  },
-  {
-    label: "Attendance",
-    href: "/teacher/attendance",
-    icon: CalendarCheck,
-    requiresBatch: true,
-  },
-  { label: "Fees", href: "/teacher/fees", icon: Wallet, requiresBatch: true },
-  {
-    label: "Profile",
-    href: "/teacher/profile",
-    icon: UserRound,
-    requiresBatch: false,
-  },
-] as const;
+import { useLanguage } from "@/providers/LanguageProvider";
 
 export default function TeacherBottomNav() {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const shouldReduceMotion = useReducedMotion();
+
+  const navItems = [
+    {
+      label: t.nav.batches,
+      href: "/teacher",
+      icon: Layers,
+      requiresBatch: false,
+    },
+    {
+      label: t.nav.students,
+      href: "/teacher/students",
+      icon: Users,
+      requiresBatch: true,
+    },
+    {
+      label: t.nav.attendance,
+      href: "/teacher/attendance",
+      icon: CalendarCheck,
+      requiresBatch: true,
+    },
+    {
+      label: t.nav.fees,
+      href: "/teacher/fees",
+      icon: Wallet,
+      requiresBatch: true,
+    },
+    {
+      label: t.nav.profile,
+      href: "/teacher/profile",
+      icon: UserRound,
+      requiresBatch: false,
+    },
+  ] as const;
 
   const batchId = searchParams.get("batchId");
   const hasBatch = Boolean(batchId);
@@ -72,7 +84,7 @@ export default function TeacherBottomNav() {
             role="status"
             aria-live="polite"
           >
-            Please select a batch first.
+            {t.common.pleaseSelectBatchFirst}
           </motion.div>
         )}
       </AnimatePresence>
