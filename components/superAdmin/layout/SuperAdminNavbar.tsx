@@ -133,7 +133,7 @@ export default function SuperAdminNavbar() {
       <header className="relative z-40 border-b border-border bg-surface/95 backdrop-blur-xl">
         <div className="flex h-16 items-center justify-between fix">
           {/* Brand */}
-          <div className="flex items-center gap-3">
+          {/* <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-lg font-bold text-white">
               M
             </div>
@@ -146,7 +146,7 @@ export default function SuperAdminNavbar() {
                 {t.common.managementSystem}
               </p>
             </div>
-          </div>
+          </div> */}
 
           {/* Actions */}
           <div className="flex items-center gap-2 sm:gap-3">
