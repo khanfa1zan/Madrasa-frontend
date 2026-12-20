@@ -19,7 +19,7 @@ interface Batch {
   endTime: string;
   isActive: boolean;
   studentCount: number;
-  teachers: BatchTeacher[];
+  teacher: BatchTeacher | null;
 }
 
 interface EditBatchModalProps {
@@ -41,8 +41,8 @@ export default function EditBatchModal({
   });
 
   const [teachers, setTeachers] = useState<BatchTeacher[]>([]);
-  const [selectedTeacherIds, setSelectedTeacherIds] = useState<number[]>(
-    batch.teachers.map((teacher) => teacher.id),
+  const [selectedTeacherId, setSelectedTeacherId] = useState<number | null>(
+    batch.teacher?.id ?? null,
   );
   const [teacherLoading, setTeacherLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -65,12 +65,8 @@ export default function EditBatchModal({
     void fetchTeachers();
   }, []);
 
-  function toggleTeacher(teacherId: number) {
-    setSelectedTeacherIds((current) =>
-      current.includes(teacherId)
-        ? current.filter((id) => id !== teacherId)
-        : [...current, teacherId],
-    );
+  function handleTeacherChange(teacherId: number | null) {
+    setSelectedTeacherId(teacherId);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -78,8 +74,8 @@ export default function EditBatchModal({
     if (saving) return;
     setError("");
 
-    if (selectedTeacherIds.length === 0) {
-      setError("Select at least one teacher.");
+    if (selectedTeacherId === null) {
+      setError("Select one teacher.");
       return;
     }
 
@@ -97,7 +93,7 @@ export default function EditBatchModal({
           batchName: form.batchName.trim(),
           startTime: `${form.startTime}:00`,
           endTime: `${form.endTime}:00`,
-          teacherIds: selectedTeacherIds,
+          teacherId: selectedTeacherId,
         }),
       });
 
@@ -188,37 +184,33 @@ export default function EditBatchModal({
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-text-primary">
-              Assign Teachers
+            <label className="mb-1.5 block text-sm font-medium text-text-primary">
+              Assign Teacher
             </label>
 
             {teacherLoading ? (
-              <ListSkeleton
-                count={3}
-                variant="checkbox"
-                label="Loading teachers..."
-              />
+              <div className="h-11 w-full animate-pulse rounded-xl border border-border bg-background" />
             ) : teachers.length === 0 ? (
               <p className="rounded-lg bg-background p-3 text-sm text-text-muted">
                 No active teachers available.
               </p>
             ) : (
-              <div className="max-h-40 space-y-2 overflow-y-auto rounded-xl border border-border p-3">
+              <select
+                value={selectedTeacherId ?? ""}
+                onChange={(e) =>
+                  handleTeacherChange(
+                    e.target.value ? Number(e.target.value) : null,
+                  )
+                }
+                className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+              >
+                <option value="">Select a teacher</option>
                 {teachers.map((teacher) => (
-                  <label
-                    key={teacher.id}
-                    className="flex cursor-pointer items-center gap-3 text-sm text-text-primary"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedTeacherIds.includes(teacher.id)}
-                      onChange={() => toggleTeacher(teacher.id)}
-                      className="h-4 w-4 accent-primary"
-                    />
+                  <option key={teacher.id} value={teacher.id}>
                     {teacher.fullName}
-                  </label>
+                  </option>
                 ))}
-              </div>
+              </select>
             )}
           </div>
 
@@ -242,7 +234,11 @@ export default function EditBatchModal({
               type="submit"
               isLoading={saving}
               loadingText="Updating..."
-              disabled={teacherLoading || teachers.length === 0}
+              disabled={
+                teacherLoading ||
+                teachers.length === 0 ||
+                selectedTeacherId === null
+              }
               className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-semibold text-white disabled:opacity-50"
             >
               Save Changes
@@ -253,4 +249,3 @@ export default function EditBatchModal({
     </div>
   );
 }
-    

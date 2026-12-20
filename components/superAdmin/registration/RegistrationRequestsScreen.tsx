@@ -25,6 +25,7 @@ interface Batch {
   startTime: string;
   endTime: string;
   isActive: boolean;
+  teacher: { id: number; fullName: string } | null;
 }
 interface ApproveRegistrationResponse {
   message: string;
@@ -46,7 +47,7 @@ export default function RegistrationRequestsScreen() {
   } | null>(null);
 
   const [batches, setBatches] = useState<Batch[]>([]);
-  const [selectedBatchIds, setSelectedBatchIds] = useState<number[]>([]);
+  const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
   const [assigning, setAssigning] = useState(false);
   const [batchLoading, setBatchLoading] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -60,36 +61,28 @@ export default function RegistrationRequestsScreen() {
 
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
 
-  function toggleBatchSelection(batchId: number) {
-    setSelectedBatchIds((previous) =>
-      previous.includes(batchId)
-        ? previous.filter((id) => id !== batchId)
-        : [...previous, batchId],
-    );
+  function handleBatchSelection(batchId: number) {
+    setSelectedBatchId(selectedBatchId === batchId ? null : batchId);
   }
 
-  async function handleAssignBatches() {
-    if (!assignmentTeacher || selectedBatchIds.length === 0 || assigning) return;
+  async function handleAssignBatch() {
+    if (!assignmentTeacher || selectedBatchId === null || assigning) return;
 
     try {
       setAssigning(true);
       setError("");
 
-      await Promise.all(
-        selectedBatchIds.map((batchId) =>
-          apiRequest(
-            `/api/batches/${batchId}/teachers/${assignmentTeacher.id}`,
-            { method: "POST" },
-          ),
-        ),
-      );
+      await apiRequest(`/api/batches/${selectedBatchId}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          teacherId: assignmentTeacher.id,
+        }),
+      });
 
       const teacherName = assignmentTeacher.fullName;
       setAssignmentTeacher(null);
-      setSelectedBatchIds([]);
-      setSuccess(
-        `${teacherName} — ${t.registrationPage.teacherApprovedDesc}`,
-      );
+      setSelectedBatchId(null);
+      setSuccess(`${teacherName} — ${t.registrationPage.teacherApprovedDesc}`);
       showToast({
         variant: "success",
         title: t.registrationPage.teacherApprovedToast,
@@ -141,7 +134,9 @@ export default function RegistrationRequestsScreen() {
 
       const data = await apiRequest<Batch[]>("/api/batches");
 
-      setBatches(data.filter((batch) => batch.isActive));
+      setBatches(
+        data.filter((batch) => batch.isActive && batch.teacher === null),
+      );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : t.batchesPage.failedToLoadBatches,
@@ -221,7 +216,7 @@ export default function RegistrationRequestsScreen() {
           fullName: request.fullName,
         });
 
-        setSelectedBatchIds([]);
+        setSelectedBatchId(null);
         await fetchAvailableBatches();
       }
     } catch (err) {
@@ -431,7 +426,9 @@ export default function RegistrationRequestsScreen() {
                     disabled={processingAction?.id === request.id}
                     className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary outline-none transition focus:border-primary sm:w-auto"
                   >
-                    <option value="TEACHER">{t.registrationPage.teacher}</option>
+                    <option value="TEACHER">
+                      {t.registrationPage.teacher}
+                    </option>
                     <option value="ADMIN">{t.registrationPage.admin}</option>
                   </select>
 
@@ -511,9 +508,10 @@ export default function RegistrationRequestsScreen() {
                       className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3 transition hover:bg-surface-muted"
                     >
                       <input
-                        type="checkbox"
-                        checked={selectedBatchIds.includes(batch.id)}
-                        onChange={() => toggleBatchSelection(batch.id)}
+                        type="radio"
+                        name="batch-selection"
+                        checked={selectedBatchId === batch.id}
+                        onChange={() => handleBatchSelection(batch.id)}
                         disabled={assigning}
                         className="h-4 w-4 accent-primary"
                       />
@@ -536,7 +534,7 @@ export default function RegistrationRequestsScreen() {
                   type="button"
                   onClick={() => {
                     setAssignmentTeacher(null);
-                    setSelectedBatchIds([]);
+                    setSelectedBatchId(null);
                   }}
                   disabled={assigning}
                   className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-50"
@@ -546,10 +544,10 @@ export default function RegistrationRequestsScreen() {
 
                 <LoadingButton
                   type="button"
-                  onClick={handleAssignBatches}
+                  onClick={handleAssignBatch}
                   isLoading={assigning}
                   loadingText={t.registrationPage.assigning}
-                  disabled={batchLoading || selectedBatchIds.length === 0}
+                  disabled={batchLoading || selectedBatchId === null}
                   className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
                 >
                   {t.registrationPage.assignBatchesButton}

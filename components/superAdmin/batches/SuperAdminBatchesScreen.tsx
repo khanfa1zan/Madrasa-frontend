@@ -38,7 +38,7 @@ interface Batch {
   endTime: string;
   isActive: boolean;
   studentCount: number;
-  teachers: BatchTeacher[];
+  teacher: BatchTeacher | null;
 }
 
 function getTeacherInitials(fullName: string): string {
@@ -300,58 +300,43 @@ export default function SuperAdminBatchesScreen() {
                       />
                       <div className="min-w-0">
                         <p className="truncate text-[10px] font-medium text-text-muted">
-                          {t.batchesPage.assignedTeachers}
+                          {t.batchesPage.assignedTeacher}
                         </p>
                         <p className="text-sm font-bold tabular-nums text-text-primary">
-                          {batch.teachers.length}
+                          {batch.teacher ? 1 : 0}
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  {/* Assigned Teachers Structured Section */}
+                  {/* Assigned Teacher Structured Section */}
                   <div className="mt-3 rounded-xl border border-border/80 bg-surface-muted/45 p-3">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-semibold text-text-secondary">
-                        {t.batchesPage.assignedTeachers}
-                      </p>
-                      <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] font-semibold text-primary">
-                        {batch.teachers.length}{" "}
-                        {batch.teachers.length === 1
-                          ? t.batchesPage.teachersAssignedSuffix
-                          : t.batchesPage.teachersPluralAssignedSuffix}
-                      </span>
-                    </div>
+                    <p className="text-[11px] font-semibold text-text-secondary">
+                      {t.batchesPage.assignedTeacher}
+                    </p>
 
-                    {batch.teachers.length === 0 ? (
-                      <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-surface px-3 py-2 text-xs text-text-muted">
+                    {!batch.teacher ? (
+                      <div className="mt-2 flex items-center gap-2 rounded-lg border border-dashed border-border bg-surface px-3 py-2 text-xs text-text-muted">
                         <UserX size={14} className="shrink-0 text-text-muted" />
-                        <span>{t.batchesPage.noTeachersAssigned}</span>
+                        <span>{t.batchesPage.noTeacherAssigned}</span>
                       </div>
                     ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {batch.teachers.map((teacher) => (
-                          <div
-                            key={teacher.id}
-                            className="inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-surface py-1 pe-3 ps-1 shadow-2xs"
-                          >
-                            {teacher.profileImage ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={teacher.profileImage}
-                                alt={teacher.fullName}
-                                className="h-6 w-6 shrink-0 rounded-full object-cover"
-                              />
-                            ) : (
-                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
-                                {getTeacherInitials(teacher.fullName)}
-                              </span>
-                            )}
-                            <span className="truncate text-xs font-medium text-text-primary">
-                              {teacher.fullName}
-                            </span>
-                          </div>
-                        ))}
+                      <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-border bg-surface py-1 pe-3 ps-1 shadow-2xs">
+                        {batch.teacher.profileImage ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={batch.teacher.profileImage}
+                            alt={batch.teacher.fullName}
+                            className="h-6 w-6 shrink-0 rounded-full object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
+                            {getTeacherInitials(batch.teacher.fullName)}
+                          </span>
+                        )}
+                        <span className="text-xs font-medium text-text-primary">
+                          {batch.teacher.fullName}
+                        </span>
                       </div>
                     )}
                   </div>

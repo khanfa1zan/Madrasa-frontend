@@ -15,14 +15,14 @@ export default function LanguageToggle() {
       type="button"
       dir="ltr"
       onClick={toggleLanguage}
-      className="relative flex h-9 w-16 items-center rounded-full border border-border bg-surface-muted transition-colors hover:bg-background"
+      className="relative flex h-9 items-center gap-0.5 rounded-full border border-border bg-surface px-0.5 transition-colors hover:border-primary/50"
       aria-label="Toggle language"
     >
       <motion.div
-        className="absolute h-7 w-7 rounded-full bg-primary shadow-sm"
+        className="absolute h-8 w-[58px] rounded-full bg-primary shadow-sm"
         initial={false}
         animate={{
-          x: isRtl ? 2 : 32,
+          x: isRtl ? 58 : 0,
         }}
         transition={{
           type: "spring",
@@ -31,15 +31,15 @@ export default function LanguageToggle() {
         }}
       />
       <span
-        className={`absolute inset-0 flex items-center justify-start px-2 text-[10px] font-bold transition-opacity ${
-          isRtl ? "opacity-0" : "opacity-100"
+        className={`relative z-10 flex h-8 w-[58px] items-center justify-center text-xs font-bold transition-colors ${
+          !isRtl ? "text-white" : "text-text-muted"
         }`}
       >
         EN
       </span>
       <span
-        className={`absolute inset-0 flex items-center justify-end px-2 text-[10px] font-bold transition-opacity ${
-          isRtl ? "opacity-100" : "opacity-0"
+        className={`relative z-10 flex h-8 w-[58px] items-center justify-center text-xs font-bold transition-colors ${
+          isRtl ? "text-white" : "text-text-muted"
         }`}
       >
         اردو
