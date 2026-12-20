@@ -290,13 +290,16 @@ export default function MarkAttendance({
         title: t.attendancePage.attendanceSubmittedToastTitle,
         description: `${t.attendancePage.attendanceSubmittedToastDescPrefix} ${pendingStudents.length}`,
       });
-    } catch (err) {
-      let message = t.attendancePage.unableToSubmitAttendance;
+      } catch (err) {
+      let message: string = t.attendancePage.unableToSubmitAttendance;
+
       if (err instanceof ApiError) {
         const data = err.data as { message?: string } | null;
         message = data?.message ?? t.attendancePage.unableToSubmitAttendance;
       }
+
       setError(message);
+
       showToast({
         variant: "error",
         title: t.attendancePage.attendanceSubmitFailedTitle,
