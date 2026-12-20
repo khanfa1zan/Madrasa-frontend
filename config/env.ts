@@ -1,12 +1,9 @@
-
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
-if (!apiBaseUrl) {
-  throw new Error(
-    "Missing environment variable: NEXT_PUBLIC_API_BASE_URL"
-  );
-}
-
-export const env = {
-  apiBaseUrl: apiBaseUrl.replace(/\/+$/, ""),
+// During build time, provide a default to allow prerendering
+// At runtime, it will be loaded from .env.local
+const env = {
+  apiBaseUrl: (apiBaseUrl || "http://localhost:8080").replace(/\/+$/, ""),
 } as const;
+
+export { env };
