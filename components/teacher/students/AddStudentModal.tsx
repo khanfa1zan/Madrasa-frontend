@@ -13,6 +13,11 @@ export interface AddStudentData {
   photo: File;
   aadhaarFront: File;
   aadhaarBack: File;
+  admissionDate?: string;
+  feeRecords?: Array<{
+    monthYear: string;
+    isPaid: boolean;
+  }>;
 }
 
 interface AddStudentModalProps {
@@ -24,16 +29,29 @@ interface AddStudentModalProps {
   ) => Promise<void>;
 }
 
+function getIndiaToday(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+  }).format(new Date());
+}
+
 export default function AddStudentModal({
   isOpen,
   onClose,
   onSubmit,
 }: AddStudentModalProps) {
   const { t } = useLanguage();
+
   const [fullName, setFullName] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [gender, setGender] = useState<"BOY" | "GIRL">("BOY");
+
+  const [admissionDate, setAdmissionDate] = useState(getIndiaToday());
+
+  const [feeRecords, setFeeRecords] = useState<
+    Array<{ monthYear: string; isPaid: boolean }>
+  >([]);
 
   const [photo, setPhoto] = useState<File | null>(null);
   const [aadhaarFront, setAadhaarFront] = useState<File | null>(null);
@@ -45,6 +63,53 @@ export default function AddStudentModal({
   const [progressLabel, setProgressLabel] = useState("");
 
   if (!isOpen) return null;
+
+  // Generate historical fee records only.
+  function generateFeeRecords(dateString: string): void {
+    if (!dateString) {
+      setFeeRecords([]);
+      return;
+    }
+
+    const [admissionYear, admissionMonth] = dateString.split("-").map(Number);
+
+    const [currentYear, currentMonth] = getIndiaToday().split("-").map(Number);
+
+    const months: Array<{ monthYear: string; isPaid: boolean }> = [];
+
+    let tempDate = new Date(admissionYear, admissionMonth - 1, 1);
+
+    const currentDate = new Date(currentYear, currentMonth - 1, 1);
+
+    while (tempDate < currentDate) {
+      const year = tempDate.getFullYear();
+      const month = String(tempDate.getMonth() + 1).padStart(2, "0");
+
+      months.push({
+        monthYear: `${year}-${month}`,
+        isPaid: false,
+      });
+
+      tempDate.setMonth(tempDate.getMonth() + 1);
+    }
+
+    setFeeRecords(months);
+  }
+
+  function handleAdmissionDateChange(dateString: string): void {
+    setAdmissionDate(dateString);
+    generateFeeRecords(dateString);
+  }
+
+  function handleFeeRecordToggle(monthYear: string): void {
+    setFeeRecords((prev) =>
+      prev.map((record) =>
+        record.monthYear === monthYear
+          ? { ...record, isPaid: !record.isPaid }
+          : record,
+      ),
+    );
+  }
 
   function handlePhotoChange(file?: File) {
     if (!file) return;
@@ -72,13 +137,18 @@ export default function AddStudentModal({
 
     setError("");
 
-    if (side === "front") setAadhaarFront(file);
-    else setAadhaarBack(file);
+    if (side === "front") {
+      setAadhaarFront(file);
+    } else {
+      setAadhaarBack(file);
+    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     if (isSubmitting) return;
+
     setError("");
 
     if (!photo || !aadhaarFront || !aadhaarBack) {
@@ -88,6 +158,11 @@ export default function AddStudentModal({
 
     if (!/^[6-9]\d{9}$/.test(phone)) {
       setError("Enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+
+    if (admissionDate > getIndiaToday()) {
+      setError("Admission date cannot be in the future.");
       return;
     }
 
@@ -104,6 +179,8 @@ export default function AddStudentModal({
           photo,
           aadhaarFront,
           aadhaarBack,
+          admissionDate,
+          feeRecords: feeRecords.length > 0 ? feeRecords : undefined,
         },
         (statusText) => setProgressLabel(statusText),
       );
@@ -307,6 +384,111 @@ export default function AddStudentModal({
             </div>
           </div>
 
+          {/* Admission Date */}
+          <div>
+            <label className="mb-2 block text-sm font-semibold">
+              {t.studentsPage.admissionDateLabel}
+            </label>
+
+            <input
+              type="date"
+              required
+              max={getIndiaToday()}
+              value={admissionDate}
+              onChange={(event) =>
+                handleAdmissionDateChange(event.target.value)
+              }
+              className="w-full rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
+            />
+
+            <p className="mt-1 text-xs text-text-muted">
+              {t.studentsPage.admissionDateHint}
+            </p>
+          </div>
+
+          {/* Historical Fee Records */}
+          {feeRecords.length > 0 && (
+            <div className="space-y-3 rounded-xl border border-primary/15 bg-primary-light/20 p-4">
+              <h3 className="text-sm font-semibold text-text-primary">
+                {t.studentsPage.historicalFeeRecordsTitle}
+              </h3>
+
+              <div className="space-y-2">
+                {feeRecords.map((record) => {
+                  const [year, month] = record.monthYear.split("-");
+
+                  const monthName = new Date(
+                    Number(year),
+                    Number(month) - 1,
+                  ).toLocaleDateString("en-IN", {
+                    month: "long",
+                    year: "numeric",
+                  });
+
+                  return (
+                    <div
+                      key={record.monthYear}
+                      className="flex items-center justify-between gap-3 rounded-lg bg-surface p-3"
+                    >
+                      <span className="text-sm font-medium text-text-primary">
+                        {monthName}
+                      </span>
+
+                      <div className="flex gap-2">
+                        <label className="flex cursor-pointer items-center gap-2">
+                          <input
+                            type="radio"
+                            name={`fee-${record.monthYear}`}
+                            checked={!record.isPaid}
+                            onChange={() => {
+                              setFeeRecords((prev) =>
+                                prev.map((item) =>
+                                  item.monthYear === record.monthYear
+                                    ? { ...item, isPaid: false }
+                                    : item,
+                                ),
+                              );
+                            }}
+                            className="h-4 w-4"
+                          />
+                          <span className="text-sm text-text-muted">
+                            {t.studentsPage.unpaid}
+                          </span>
+                        </label>
+
+                        <label className="flex cursor-pointer items-center gap-2">
+                          <input
+                            type="radio"
+                            name={`fee-${record.monthYear}`}
+                            checked={record.isPaid}
+                            onChange={() => {
+                              setFeeRecords((prev) =>
+                                prev.map((item) =>
+                                  item.monthYear === record.monthYear
+                                    ? { ...item, isPaid: true }
+                                    : item,
+                                ),
+                              );
+                            }}
+                            className="h-4 w-4"
+                          />
+                          <span className="text-sm text-text-muted">
+                            {t.studentsPage.paid}
+                          </span>
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <p className="text-xs text-text-muted">
+                {t.studentsPage.feeRecordsHint}
+              </p>
+            </div>
+          )}
+
+          {/* Progress */}
           {isSubmitting && progressLabel && (
             <div
               role="status"
@@ -318,6 +500,7 @@ export default function AddStudentModal({
             </div>
           )}
 
+          {/* Error */}
           {error && (
             <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
               {error}

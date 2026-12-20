@@ -287,6 +287,13 @@ export const translations = {
       addressRequired: "پتہ *",
       enterCompleteAddress: "مکمل پتہ درج کریں",
       parentWhatsappRequired: "والدین کا واٹس ایپ / رابطہ *",
+      admissionDateLabel: "داخلے کی تاریخ",
+      admissionDateHint:
+        "براہ کرم وہ تاریخ منتخب کریں جس دن طالب علم نے کلاس شروع کی",
+      historicalFeeRecordsTitle: "فیس کی تاریخی ریکارڈز",
+      feeRecordsHint: "ہر ماہ کے لیے فیس کی حالت منتخب کریں",
+      paid: "ادا کی گئی",
+      unpaid: "ادا نہیں کی گئی",
       saveStudent: "طالب علم محفوظ کریں",
       recordsPreservedNote:
         "طلبہ کے ریکارڈ مدرسہ طیبہ میں محفوظ طریقے سے رکھے جاتے ہیں۔",
@@ -834,6 +841,13 @@ export const translations = {
       addressRequired: "Address *",
       enterCompleteAddress: "Poora address enter karein",
       parentWhatsappRequired: "Parent ka WhatsApp / contact *",
+      admissionDateLabel: "Dakhile ki tarikh",
+      admissionDateHint:
+        "Woh tarikh select karein jab talib-e-ilm ne class shuru ki",
+      historicalFeeRecordsTitle: "Pichli mahino ki fees ka record",
+      feeRecordsHint: "Har mahine ke liye fees ka status select karein",
+      paid: "Paid",
+      unpaid: "Unpaid",
       saveStudent: "Save karein",
       recordsPreservedNote:
         "Talaba ke records Madrasa-e-Taiba mein safely rakhe jaate hain.",
