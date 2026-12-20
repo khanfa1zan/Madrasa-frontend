@@ -17,13 +17,13 @@ export default function FacultySettings({
 }: FacultySettingsProps) {
   return (
     <section className="space-y-4">
-      <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
+      {/* <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-base font-bold">Madrasa Overview</h2>
         <p className="mt-2 text-sm leading-6 text-text-secondary">
           Daily classes follow the Madrasa schedule. Please mark your attendance
           before submitting student attendance for your batch.
         </p>
-      </div>
+      </div> */}
 
       <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-base font-bold">Account Settings</h2>

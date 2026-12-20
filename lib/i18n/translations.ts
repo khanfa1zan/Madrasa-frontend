@@ -570,10 +570,10 @@ export const translations = {
       girl: "Ladki",
       boys: "Ladke",
       girls: "Ladkiyan",
-      present: "Hazir",
-      absent: "Ghair hazir",
-      holiday: "Chhutti",
-      noRecord: "Koi record nahi",
+      present: "Present",
+      absent: "Absent",
+      holiday: "Holiday",
+      noRecord: "No Record",
       selectBatch: "Batch select karein",
       pleaseSelectBatchFirst: "Pehle batch select karein.",
       noActiveBatchesFound: "Koi active batch nahi mila.",
@@ -608,7 +608,7 @@ export const translations = {
     auth: {
       signInBadge: "SIGN IN",
       signInTitle: "Sign in karein",
-      welcomeBack: "Wapas khush aamdeed! Apni details enter karein.",
+      welcomeBack: "Welcome back! Apni details enter karein.",
       orSignInEmail: "YA EMAIL SE SIGN IN KAREIN",
       emailAddress: "Email address",
       emailPlaceholder: "Apna email address enter karein",
@@ -903,7 +903,7 @@ export const translations = {
       markBeforeStudents:
         "Talaba ki attendance mark karne se pehle apni attendance mark karein.",
       tabMark: "Mark karein",
-      tabView: "Dekhein",
+      tabView: "Attendance Dekhein",
       tabQr: "QR scanner",
       tabTeacher: "Teacher attendance",
       markFirstForQr:

@@ -23,7 +23,7 @@ export default function PersonalInformationCard({
           <p className="mt-1 text-sm font-medium">{fullName}</p>
         </div>
 
-        <div>
+        {/* <div>
           <div className="flex items-center gap-2">
             <p className="text-xs text-text-muted">Phone / WhatsApp</p>
             <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
@@ -31,7 +31,7 @@ export default function PersonalInformationCard({
             </span>
           </div>
           <p className="mt-1 text-sm font-medium">{phone}</p>
-        </div>
+        </div> */}
 
         <div>
           <p className="text-xs text-text-muted">Email Address</p>
