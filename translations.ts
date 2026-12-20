@@ -366,7 +366,7 @@ export const translations = {
       signOutAccount: "فیکلٹی اکاؤنٹ سے سائن آؤٹ کریں",
       signingOut: "سائن آؤٹ ہو رہا ہے...",
       editProfileTitle: "پروفائل میں ترمیم",
-    },
+    }
   },
   en: {
     common: {
