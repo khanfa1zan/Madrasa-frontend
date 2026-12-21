@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import LoadingButton from "@/components/ui/LoadingButton";
 import Spinner from "@/components/ui/Spinner";
 import { useLanguage } from "@/providers/LanguageProvider";
@@ -35,6 +35,41 @@ function getIndiaToday(): string {
   }).format(new Date());
 }
 
+const PHOTO_TYPES = {
+  "image/jpeg": [".jpg", ".jpeg"],
+  "image/png": [".png"],
+};
+
+const DOCUMENT_TYPES = {
+  ...PHOTO_TYPES,
+  "application/pdf": [".pdf"],
+};
+
+function validateFile(
+  file: File,
+  allowedTypes: Record<string, string[]>,
+): string | null {
+  const extension = `.${file.name.split(".").pop()?.toLowerCase()}`;
+  const allowedExtensions = Object.values(allowedTypes).flat();
+
+  if (!allowedExtensions.includes(extension)) {
+    return (
+      "Unsupported file format. Please select JPG, JPEG or PNG" +
+      (allowedTypes["application/pdf"] ? " or PDF." : ".")
+    );
+  }
+
+  const expectedMime = Object.entries(allowedTypes).find(([, extensions]) =>
+    extensions.includes(extension),
+  )?.[0];
+
+  if (file.type && file.type !== expectedMime) {
+    return "The selected file format is invalid. Please choose a valid file.";
+  }
+
+  return null;
+}
+
 export default function AddStudentModal({
   isOpen,
   onClose,
@@ -58,13 +93,16 @@ export default function AddStudentModal({
   const [aadhaarBack, setAadhaarBack] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
 
+  const [photoError, setPhotoError] = useState("");
+  const [frontError, setFrontError] = useState("");
+  const [backError, setBackError] = useState("");
   const [error, setError] = useState("");
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [progressLabel, setProgressLabel] = useState("");
 
   if (!isOpen) return null;
 
-  // Generate historical fee records only.
   function generateFeeRecords(dateString: string): void {
     if (!dateString) {
       setFeeRecords([]);
@@ -72,21 +110,18 @@ export default function AddStudentModal({
     }
 
     const [admissionYear, admissionMonth] = dateString.split("-").map(Number);
-
     const [currentYear, currentMonth] = getIndiaToday().split("-").map(Number);
 
     const months: Array<{ monthYear: string; isPaid: boolean }> = [];
 
-    let tempDate = new Date(admissionYear, admissionMonth - 1, 1);
-
+    const tempDate = new Date(admissionYear, admissionMonth - 1, 1);
     const currentDate = new Date(currentYear, currentMonth - 1, 1);
 
     while (tempDate < currentDate) {
-      const year = tempDate.getFullYear();
-      const month = String(tempDate.getMonth() + 1).padStart(2, "0");
-
       months.push({
-        monthYear: `${year}-${month}`,
+        monthYear: `${tempDate.getFullYear()}-${String(
+          tempDate.getMonth() + 1,
+        ).padStart(2, "0")}`,
         isPaid: false,
       });
 
@@ -101,70 +136,99 @@ export default function AddStudentModal({
     generateFeeRecords(dateString);
   }
 
-  function handleFeeRecordToggle(monthYear: string): void {
-    setFeeRecords((prev) =>
-      prev.map((record) =>
-        record.monthYear === monthYear
-          ? { ...record, isPaid: !record.isPaid }
-          : record,
-      ),
-    );
-  }
-
-  function handlePhotoChange(file?: File) {
+  function handlePhotoChange(file?: File): void {
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Photo must be smaller than 5MB.");
+    const formatError = validateFile(file, PHOTO_TYPES);
+
+    if (formatError) {
+      setPhotoError(formatError);
       return;
     }
 
-    setError("");
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError("Student photo must be smaller than 5 MB.");
+      return;
+    }
+
     setPhoto(file);
+    setPhotoError("");
     setPhotoPreview(URL.createObjectURL(file));
+    setError("");
   }
 
   function handleDocumentChange(
     file: File | undefined,
     side: "front" | "back",
-  ) {
+  ): void {
     if (!file) return;
 
-    if (file.size > 10 * 1024 * 1024) {
-      setError("Each Aadhaar document must be smaller than 10MB.");
+    const formatError = validateFile(file, DOCUMENT_TYPES);
+
+    if (formatError) {
+      if (side === "front") {
+        setFrontError(formatError);
+      } else {
+        setBackError(formatError);
+      }
       return;
     }
 
-    setError("");
+    if (file.size > 10 * 1024 * 1024) {
+      const message = "Each Aadhaar document must be smaller than 10 MB.";
+
+      if (side === "front") {
+        setFrontError(message);
+      } else {
+        setBackError(message);
+      }
+      return;
+    }
 
     if (side === "front") {
       setAadhaarFront(file);
+      setFrontError("");
     } else {
       setAadhaarBack(file);
+      setBackError("");
     }
-  }
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (isSubmitting) return;
 
     setError("");
+  }
 
-    if (!photo || !aadhaarFront || !aadhaarBack) {
-      setError("Please upload the student photo and both Aadhaar sides.");
+  const validName = fullName.trim().length >= 2;
+  const validAddress = address.trim().length >= 5;
+  const validPhone = /^[6-9]\d{9}$/.test(phone);
+  const validAdmissionDate =
+    /^\d{4}-\d{2}-\d{2}$/.test(admissionDate) &&
+    admissionDate <= getIndiaToday();
+
+  const isFormValid =
+    validName &&
+    validAddress &&
+    validPhone &&
+    validAdmissionDate &&
+    !!photo &&
+    !!aadhaarFront &&
+    !!aadhaarBack &&
+    !photoError &&
+    !frontError &&
+    !backError;
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (
+      isSubmitting ||
+      !isFormValid ||
+      !photo ||
+      !aadhaarFront ||
+      !aadhaarBack
+    ) {
       return;
     }
 
-    if (!/^[6-9]\d{9}$/.test(phone)) {
-      setError("Enter a valid 10-digit Indian mobile number.");
-      return;
-    }
-
-    if (admissionDate > getIndiaToday()) {
-      setError("Admission date cannot be in the future.");
-      return;
-    }
+    setError("");
 
     try {
       setIsSubmitting(true);
@@ -180,7 +244,7 @@ export default function AddStudentModal({
           aadhaarFront,
           aadhaarBack,
           admissionDate,
-          feeRecords: feeRecords.length > 0 ? feeRecords : undefined,
+          feeRecords,
         },
         (statusText) => setProgressLabel(statusText),
       );
@@ -201,7 +265,6 @@ export default function AddStudentModal({
         className="my-auto flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-xl bg-surface shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-start justify-between bg-primary px-5 py-4 text-white">
           <div>
             <h2 className="text-lg font-semibold">
@@ -223,7 +286,6 @@ export default function AddStudentModal({
           </button>
         </div>
 
-        {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto p-5">
           {/* Student Photo */}
           <div>
@@ -249,17 +311,25 @@ export default function AddStudentModal({
                   {t.studentsPage.uploadStudentPhoto}
                 </p>
                 <p className="mt-1 text-xs text-text-muted">
-                  {t.studentsPage.photoHint}
+                  JPG, JPEG or PNG · Maximum 5 MB
                 </p>
               </div>
 
               <input
                 type="file"
-                accept="image/*"
+                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                 className="hidden"
-                onChange={(event) => handlePhotoChange(event.target.files?.[0])}
+                disabled={isSubmitting}
+                onChange={(event) => {
+                  handlePhotoChange(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
               />
             </label>
+
+            {photoError && (
+              <p className="mt-2 text-xs text-red-600">{photoError}</p>
+            )}
           </div>
 
           {/* Aadhaar Documents */}
@@ -278,11 +348,13 @@ export default function AddStudentModal({
                 </p>
                 <input
                   type="file"
-                  accept="image/*,.pdf"
+                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
                   className="hidden"
-                  onChange={(event) =>
-                    handleDocumentChange(event.target.files?.[0], "front")
-                  }
+                  disabled={isSubmitting}
+                  onChange={(event) => {
+                    handleDocumentChange(event.target.files?.[0], "front");
+                    event.target.value = "";
+                  }}
                 />
               </label>
 
@@ -295,17 +367,26 @@ export default function AddStudentModal({
                 </p>
                 <input
                   type="file"
-                  accept="image/*,.pdf"
+                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
                   className="hidden"
-                  onChange={(event) =>
-                    handleDocumentChange(event.target.files?.[0], "back")
-                  }
+                  disabled={isSubmitting}
+                  onChange={(event) => {
+                    handleDocumentChange(event.target.files?.[0], "back");
+                    event.target.value = "";
+                  }}
                 />
               </label>
             </div>
 
+            {frontError && (
+              <p className="mt-2 text-xs text-red-600">{frontError}</p>
+            )}
+            {backError && (
+              <p className="mt-2 text-xs text-red-600">{backError}</p>
+            )}
+
             <p className="mt-2 text-xs text-text-muted">
-              {t.studentsPage.aadhaarHint}
+              JPG, JPEG, PNG or PDF · Maximum 10 MB each
             </p>
           </div>
 
@@ -316,11 +397,18 @@ export default function AddStudentModal({
             </label>
             <input
               required
+              minLength={2}
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
               placeholder={t.studentsPage.enterFullName}
+              disabled={isSubmitting}
               className="w-full rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             />
+            {fullName.length > 0 && !validName && (
+              <p className="mt-1 text-xs text-red-600">
+                Enter a name with at least 2 characters.
+              </p>
+            )}
           </div>
 
           {/* Gender */}
@@ -330,6 +418,7 @@ export default function AddStudentModal({
             </label>
             <select
               value={gender}
+              disabled={isSubmitting}
               onChange={(event) =>
                 setGender(event.target.value as "BOY" | "GIRL")
               }
@@ -347,12 +436,19 @@ export default function AddStudentModal({
             </label>
             <textarea
               required
+              minLength={5}
               rows={2}
               value={address}
               onChange={(event) => setAddress(event.target.value)}
               placeholder={t.studentsPage.enterCompleteAddress}
+              disabled={isSubmitting}
               className="w-full resize-none rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             />
+            {address.length > 0 && !validAddress && (
+              <p className="mt-1 text-xs text-red-600">
+                Enter a complete address with at least 5 characters.
+              </p>
+            )}
           </div>
 
           {/* Parent Phone */}
@@ -375,6 +471,7 @@ export default function AddStudentModal({
                 inputMode="numeric"
                 maxLength={10}
                 value={phone}
+                disabled={isSubmitting}
                 onChange={(event) =>
                   setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
                 }
@@ -382,6 +479,12 @@ export default function AddStudentModal({
                 className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm outline-none"
               />
             </div>
+
+            {phone.length > 0 && !validPhone && (
+              <p className="mt-1 text-xs text-red-600">
+                Enter a valid 10-digit Indian mobile number.
+              </p>
+            )}
           </div>
 
           {/* Admission Date */}
@@ -395,18 +498,25 @@ export default function AddStudentModal({
               required
               max={getIndiaToday()}
               value={admissionDate}
+              disabled={isSubmitting}
               onChange={(event) =>
                 handleAdmissionDateChange(event.target.value)
               }
               className="w-full rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             />
 
+            {!validAdmissionDate && (
+              <p className="mt-1 text-xs text-red-600">
+                Select a valid admission date that is not in the future.
+              </p>
+            )}
+
             <p className="mt-1 text-xs text-text-muted">
               {t.studentsPage.admissionDateHint}
             </p>
           </div>
 
-          {/* Historical Fee Records */}
+          {/* Historical Fees */}
           {feeRecords.length > 0 && (
             <div className="space-y-3 rounded-xl border border-primary/15 bg-primary-light/20 p-4">
               <h3 className="text-sm font-semibold text-text-primary">
@@ -440,15 +550,16 @@ export default function AddStudentModal({
                             type="radio"
                             name={`fee-${record.monthYear}`}
                             checked={!record.isPaid}
-                            onChange={() => {
+                            disabled={isSubmitting}
+                            onChange={() =>
                               setFeeRecords((prev) =>
                                 prev.map((item) =>
                                   item.monthYear === record.monthYear
                                     ? { ...item, isPaid: false }
                                     : item,
                                 ),
-                              );
-                            }}
+                              )
+                            }
                             className="h-4 w-4"
                           />
                           <span className="text-sm text-text-muted">
@@ -461,15 +572,16 @@ export default function AddStudentModal({
                             type="radio"
                             name={`fee-${record.monthYear}`}
                             checked={record.isPaid}
-                            onChange={() => {
+                            disabled={isSubmitting}
+                            onChange={() =>
                               setFeeRecords((prev) =>
                                 prev.map((item) =>
                                   item.monthYear === record.monthYear
                                     ? { ...item, isPaid: true }
                                     : item,
                                 ),
-                              );
-                            }}
+                              )
+                            }
                             className="h-4 w-4"
                           />
                           <span className="text-sm text-text-muted">
@@ -520,9 +632,10 @@ export default function AddStudentModal({
 
             <LoadingButton
               type="submit"
+              disabled={!isFormValid || isSubmitting}
               isLoading={isSubmitting}
               loadingText={progressLabel || t.common.saving}
-              className="rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
             >
               {t.studentsPage.saveStudent}
             </LoadingButton>

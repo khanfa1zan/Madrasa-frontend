@@ -57,11 +57,13 @@ interface UploadUrlResponse {
   expiresInSeconds: number;
 }
 
+type StudentFileType = "STUDENT_PHOTO" | "AADHAR_FRONT" | "AADHAR_BACK";
+
 interface PendingStudentUpload {
   student: StudentResponse;
   batchId: number;
   data: AddStudentData;
-  completed: Set<string>;
+  uploadedFiles: Partial<Record<StudentFileType, File>>;
 }
 
 export default function StudentScreen() {
@@ -117,9 +119,7 @@ export default function StudentScreen() {
         if (!active) return;
 
         setError(
-          err instanceof Error
-            ? err.message
-            : t.studentsPage.failedLoadBatches,
+          err instanceof Error ? err.message : t.studentsPage.failedLoadBatches,
         );
       } finally {
         if (active) setLoadingBatches(false);
@@ -294,7 +294,15 @@ export default function StudentScreen() {
     });
 
     if (!uploadResponse.ok) {
-      throw new Error(`Failed to upload ${fileType}.`);
+      const messages: Record<string, string> = {
+        STUDENT_PHOTO: "Student photo upload failed.",
+        AADHAR_FRONT: "Aadhaar front upload failed.",
+        AADHAR_BACK: "Aadhaar back upload failed.",
+      };
+
+      throw new Error(
+        `${messages[fileType]} Please check the file format and internet connection, then retry.`,
+      );
     }
 
     await apiRequest<unknown>("/api/students/files/upload-complete", {
@@ -309,6 +317,7 @@ export default function StudentScreen() {
   }
 
   // Add student
+
   async function handleAddStudent(
     data: AddStudentData,
     onProgress?: (statusText: string) => void,
@@ -320,25 +329,57 @@ export default function StudentScreen() {
     let pending = pendingStudentRef.current;
 
     if (pending) {
-      const previous = pending.data;
-
-      const sameRequest =
-        pending.batchId === selectedBatchId &&
-        previous.fullName === data.fullName &&
-        previous.address === data.address &&
-        previous.parentWhatsApp === data.parentWhatsApp &&
-        previous.gender === data.gender &&
-        previous.photo === data.photo &&
-        previous.aadhaarFront === data.aadhaarFront &&
-        previous.aadhaarBack === data.aadhaarBack;
-
-      if (!sameRequest) {
+      if (pending.batchId !== selectedBatchId) {
         throw new Error(
-          "A previous student creation is incomplete. Retry with the same details and files.",
+          "Please select the original batch to complete this student registration.",
         );
       }
+
+      // Admission date and historical fees are immutable after creation.
+      const admissionDateChanged =
+        pending.data.admissionDate !== data.admissionDate;
+
+      const feeRecordsChanged =
+        JSON.stringify(pending.data.feeRecords ?? []) !==
+        JSON.stringify(data.feeRecords ?? []);
+
+      if (admissionDateChanged || feeRecordsChanged) {
+        throw new Error(
+          "Admission date and historical fee records cannot be changed during registration retry.",
+        );
+      }
+
+      // Update student details without creating another student.
+      const detailsChanged =
+        pending.data.fullName !== data.fullName ||
+        pending.data.address !== data.address ||
+        pending.data.parentWhatsApp !== data.parentWhatsApp ||
+        pending.data.gender !== data.gender;
+
+      if (detailsChanged) {
+        onProgress?.("Updating student details...");
+
+        const updatedStudent = await apiRequest<StudentResponse>(
+          `/api/students/${pending.student.id}`,
+          {
+            method: "PUT",
+            body: JSON.stringify({
+              fullName: data.fullName,
+              address: data.address,
+              parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
+              batchId: pending.batchId,
+              gender: data.gender,
+            }),
+          },
+        );
+
+        pending.student = updatedStudent;
+      }
+
+      pending.data = data;
     } else {
       onProgress?.(t.studentsPage.creatingStudentProgress);
+
       const createdStudent = await apiRequest<StudentResponse>(
         "/api/students",
         {
@@ -349,6 +390,8 @@ export default function StudentScreen() {
             parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
             batchId: selectedBatchId,
             gender: data.gender,
+            admissionDate: data.admissionDate,
+            feeRecords: data.feeRecords ?? [],
           }),
         },
       );
@@ -357,42 +400,52 @@ export default function StudentScreen() {
         student: createdStudent,
         batchId: selectedBatchId,
         data,
-        completed: new Set(),
+        uploadedFiles: {},
       };
 
+      // Save immediately so retries reuse this student ID.
       pendingStudentRef.current = pending;
     }
 
     const studentId = pending.student.id;
 
-    const files = [
+    const files: Array<{
+      type: StudentFileType;
+      file: File;
+      label: string;
+    }> = [
       {
-        type: "STUDENT_PHOTO" as const,
+        type: "STUDENT_PHOTO",
         file: data.photo,
-        label: "Uploading photo (1/3)...",
+        label: "Uploading student photo (1/3)...",
       },
       {
-        type: "AADHAR_FRONT" as const,
+        type: "AADHAR_FRONT",
         file: data.aadhaarFront,
         label: "Uploading Aadhaar front (2/3)...",
       },
       {
-        type: "AADHAR_BACK" as const,
+        type: "AADHAR_BACK",
         file: data.aadhaarBack,
         label: "Uploading Aadhaar back (3/3)...",
       },
     ];
 
     for (const item of files) {
-      if (pending.completed.has(item.type)) continue;
+      // Skip only if this exact selected File was uploaded successfully.
+      if (pending.uploadedFiles[item.type] === item.file) {
+        continue;
+      }
 
       onProgress?.(item.label);
+
       await uploadStudentFile(studentId, item.type, item.file);
 
-      pending.completed.add(item.type);
+      // Mark successful only after upload-complete succeeds.
+      pending.uploadedFiles[item.type] = item.file;
     }
 
-    const newStudent: Student = {
+    const savedStudent: Student = {
       id: pending.student.id,
       rollNumber: `ST${String(pending.student.id).padStart(3, "0")}`,
       fullName: pending.student.fullName,
@@ -407,9 +460,13 @@ export default function StudentScreen() {
 
     pendingStudentRef.current = null;
 
-    setStudents((previous) => [newStudent, ...previous]);
+    setStudents((previous) => [
+      savedStudent,
+      ...previous.filter((student) => student.id !== savedStudent.id),
+    ]);
+
     setSearch("");
-    setSuccessStudent(newStudent);
+    setSuccessStudent(savedStudent);
   }
 
   // Delete student using backend API
@@ -441,9 +498,7 @@ export default function StudentScreen() {
       }, 3000);
     } catch (err) {
       const message =
-        err instanceof Error
-          ? err.message
-          : t.studentsPage.failedDeleteStudent;
+        err instanceof Error ? err.message : t.studentsPage.failedDeleteStudent;
 
       setError(message);
       throw new Error(message);
