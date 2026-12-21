@@ -811,7 +811,7 @@ export const translations = {
       showingPrefix: "Dikh rahe hain",
       of: "mein se",
       scrollHint: "Saare columns dekhne ke liye side mein scroll karein",
-      noStudentsFound: "Koi talib-e-ilm nahi mila",
+      noStudentsFound: "Koi talib-e-ilm nahi he",
       noStudentsHint: "Kisi aur name ya roll number se search karein.",
       colIndex: "#",
       colStudentName: "Talib-e-ilm ka naam",
