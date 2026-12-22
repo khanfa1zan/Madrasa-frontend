@@ -1,36 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api/api-client";
 import {
   DashboardSkeleton,
   LoadingReveal,
   Skeleton,
 } from "@/components/ui/Skeleton";
+import StudentList from "@/components/teacher/students/StudentList";
+import type { AddStudentData } from "@/components/teacher/students/AddStudentModal";
+import StudentSuccessModal from "@/components/teacher/students/StudentSuccessModal";
+import StudentRemovedToast from "@/components/teacher/students/StudentRemovedToast";
+import StudentUpdatedToast from "@/components/teacher/students/StudentUpdatedToast";
+import { useSearchParams, useRouter } from "next/navigation";
 import { useLanguage } from "@/providers/LanguageProvider";
-import { useToast } from "@/providers/ToastProvider";
-import AdminAddStudentModal, {
-  type AdminAddStudentData,
-} from "./AdminAddStudentModal";
-import AdminEditStudentModal, {
-  type AdminEditStudentData,
-} from "./AdminEditStudentModal";
-import AdminDeleteStudentModal from "./AdminDeleteStudentModal";
-import AdminStudentQRModal from "./AdminStudentQRModal";
-
-export interface AdminStudent {
-  id: number;
-  rollNumber: string;
-  fullName: string;
-  address: string;
-  parentWhatsApp: string;
-  gender: "BOY" | "GIRL";
-  qrToken: string;
-  batchId?: number;
-  isActive?: boolean;
-  createdAt?: string;
-}
+import type { Student } from "@/components/teacher/students/StudentScreen";
 
 interface Batch {
   id: number;
@@ -65,71 +49,97 @@ type StudentFileType = "STUDENT_PHOTO" | "AADHAR_FRONT" | "AADHAR_BACK";
 interface PendingStudentUpload {
   student: StudentResponse;
   batchId: number;
-  data: AdminAddStudentData;
+  data: AddStudentData;
   uploadedFiles: Partial<Record<StudentFileType, File>>;
 }
 
 export default function AdminStudentsScreen() {
-  const { t, language } = useLanguage();
-  const { showToast } = useToast();
+  const { t } = useLanguage();
+  const pendingStudentRef = useRef<PendingStudentUpload | null>(null);
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const pendingStudentRef = useRef<PendingStudentUpload | null>(null);
   const batchIdFromUrl = Number(searchParams.get("batchId"));
 
   const [batches, setBatches] = useState<Batch[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
-  const [students, setStudents] = useState<AdminStudent[]>([]);
+
+  const [students, setStudents] = useState<Student[]>([]);
   const [search, setSearch] = useState("");
+
   const [loadingBatches, setLoadingBatches] = useState(true);
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [error, setError] = useState("");
 
-  const [isAddOpen, setIsAddOpen] = useState(false);
-  const [editStudent, setEditStudent] = useState<AdminEditStudentData | null>(null);
-  const [deleteStudentId, setDeleteStudentId] = useState<number | null>(null);
-  const [qrStudent, setQrStudent] = useState<AdminStudent | null>(null);
+  const [successStudent, setSuccessStudent] = useState<Student | null>(null);
+  const [deletedStudent, setDeletedStudent] = useState<Student | null>(null);
+  const [updatedStudent, setUpdatedStudent] = useState<Student | null>(null);
 
+  const updateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Fetch all active batches (admin sees all, unlike teacher who sees only /api/batches/my)
   useEffect(() => {
     let active = true;
+
     async function fetchBatches() {
       try {
         setLoadingBatches(true);
         setError("");
+
         const response = await apiRequest<Batch[]>("/api/batches/active");
+
         if (!active) return;
+
         setBatches(response);
+
         const validBatch = response.some((b) => b.id === batchIdFromUrl);
-        const initialBatchId = validBatch ? batchIdFromUrl : (response[0]?.id ?? null);
+        const initialBatchId = validBatch
+          ? batchIdFromUrl
+          : (response[0]?.id ?? null);
+
         setSelectedBatchId(initialBatchId);
       } catch (err) {
         if (!active) return;
-        setError(err instanceof Error ? err.message : t.studentsPage.failedLoadBatches);
+        setError(
+          err instanceof Error ? err.message : t.studentsPage.failedLoadBatches,
+        );
       } finally {
         if (active) setLoadingBatches(false);
       }
     }
+
     fetchBatches();
     return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Fetch students whenever selected batch changes
   useEffect(() => {
-    if (selectedBatchId === null) { setStudents([]); return; }
+    if (selectedBatchId === null) {
+      setStudents([]);
+      return;
+    }
+
     let active = true;
+
     async function fetchStudents() {
       try {
         setLoadingStudents(true);
         setError("");
         setSearch("");
+
         const response = await apiRequest<StudentResponse[]>(
           `/api/students/batch/${selectedBatchId}`,
         );
+
         if (!active) return;
+
         const sorted = [...response].sort((a, b) => {
           const diff = Date.parse(b.createdAt) - Date.parse(a.createdAt);
           return Number.isFinite(diff) && diff !== 0 ? diff : b.id - a.id;
         });
+
         setStudents(
           sorted.map((s) => ({
             id: s.id,
@@ -147,15 +157,36 @@ export default function AdminStudentsScreen() {
       } catch (err) {
         if (!active) return;
         setStudents([]);
-        setError(err instanceof Error ? err.message : t.studentsPage.failedLoadStudents);
+        setError(
+          err instanceof Error
+            ? err.message
+            : t.studentsPage.failedLoadStudents,
+        );
       } finally {
         if (active) setLoadingStudents(false);
       }
     }
+
     fetchStudents();
     return () => { active = false; };
-  }, [selectedBatchId]);
+  }, [selectedBatchId, t.studentsPage.failedLoadStudents]);
 
+  // Cleanup timers
+  useEffect(() => {
+    return () => {
+      if (updateTimerRef.current) clearTimeout(updateTimerRef.current);
+      if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+    };
+  }, []);
+
+  function clearUpdateTimer() {
+    if (updateTimerRef.current) {
+      clearTimeout(updateTimerRef.current);
+      updateTimerRef.current = null;
+    }
+  }
+
+  // Upload student file to Cloudflare R2
   async function uploadStudentFile(
     studentId: number,
     fileType: StudentFileType,
@@ -165,9 +196,14 @@ export default function AdminStudentsScreen() {
       "/api/students/files/upload-url",
       {
         method: "POST",
-        body: JSON.stringify({ studentId, fileType, contentType: file.type }),
+        body: JSON.stringify({
+          studentId,
+          fileType,
+          contentType: file.type,
+        }),
       },
     );
+
     const uploadResponse = await fetch(upload.workerUrl, {
       method: "PUT",
       headers: {
@@ -176,9 +212,18 @@ export default function AdminStudentsScreen() {
       },
       body: file,
     });
+
     if (!uploadResponse.ok) {
-      throw new Error(`File upload failed for ${fileType}.`);
+      const messages: Record<string, string> = {
+        STUDENT_PHOTO: "Student photo upload failed.",
+        AADHAR_FRONT: "Aadhaar front upload failed.",
+        AADHAR_BACK: "Aadhaar back upload failed.",
+      };
+      throw new Error(
+        `${messages[fileType]} Please check the file format and internet connection, then retry.`,
+      );
     }
+
     await apiRequest<unknown>("/api/students/files/upload-complete", {
       method: "POST",
       body: JSON.stringify({
@@ -190,18 +235,24 @@ export default function AdminStudentsScreen() {
     });
   }
 
+  // Add student
   async function handleAddStudent(
-    data: AdminAddStudentData,
+    data: AddStudentData,
     onProgress?: (statusText: string) => void,
   ) {
-    if (selectedBatchId === null) throw new Error("Please select a batch first.");
+    if (selectedBatchId === null) {
+      throw new Error("Please select a batch first.");
+    }
 
     let pending = pendingStudentRef.current;
 
     if (pending) {
       if (pending.batchId !== selectedBatchId) {
-        throw new Error("Please select the original batch to complete this student registration.");
+        throw new Error(
+          "Please select the original batch to complete this student registration.",
+        );
       }
+
       const detailsChanged =
         pending.data.fullName !== data.fullName ||
         pending.data.address !== data.address ||
@@ -210,21 +261,26 @@ export default function AdminStudentsScreen() {
 
       if (detailsChanged) {
         onProgress?.("Updating student details...");
-        const updated = await apiRequest<StudentResponse>(`/api/students/${pending.student.id}`, {
-          method: "PUT",
-          body: JSON.stringify({
-            fullName: data.fullName,
-            address: data.address,
-            parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
-            batchId: pending.batchId,
-            gender: data.gender,
-          }),
-        });
+        const updated = await apiRequest<StudentResponse>(
+          `/api/students/${pending.student.id}`,
+          {
+            method: "PUT",
+            body: JSON.stringify({
+              fullName: data.fullName,
+              address: data.address,
+              parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
+              batchId: pending.batchId,
+              gender: data.gender,
+            }),
+          },
+        );
         pending.student = updated;
       }
+
       pending.data = data;
     } else {
       onProgress?.(t.studentsPage.creatingStudentProgress);
+
       const created = await apiRequest<StudentResponse>("/api/students", {
         method: "POST",
         body: JSON.stringify({
@@ -237,20 +293,35 @@ export default function AdminStudentsScreen() {
           feeRecords: data.feeRecords ?? [],
         }),
       });
+
       pending = {
         student: created,
         batchId: selectedBatchId,
         data,
         uploadedFiles: {},
       };
+
       pendingStudentRef.current = pending;
     }
 
     const studentId = pending.student.id;
+
     const files: Array<{ type: StudentFileType; file: File; label: string }> = [
-      { type: "STUDENT_PHOTO", file: data.photo, label: "Uploading student photo (1/3)..." },
-      { type: "AADHAR_FRONT", file: data.aadhaarFront, label: "Uploading Aadhaar front (2/3)..." },
-      { type: "AADHAR_BACK", file: data.aadhaarBack, label: "Uploading Aadhaar back (3/3)..." },
+      {
+        type: "STUDENT_PHOTO",
+        file: data.photo,
+        label: t.studentsPage.uploadingPhotoProgress,
+      },
+      {
+        type: "AADHAR_FRONT",
+        file: data.aadhaarFront,
+        label: t.studentsPage.uploadingAadhaarFrontProgress,
+      },
+      {
+        type: "AADHAR_BACK",
+        file: data.aadhaarBack,
+        label: t.studentsPage.uploadingAadhaarBackProgress,
+      },
     ];
 
     for (const item of files) {
@@ -260,7 +331,7 @@ export default function AdminStudentsScreen() {
       pending.uploadedFiles[item.type] = item.file;
     }
 
-    const saved: AdminStudent = {
+    const saved: Student = {
       id: pending.student.id,
       rollNumber: `ST${String(pending.student.id).padStart(3, "0")}`,
       fullName: pending.student.fullName,
@@ -275,51 +346,91 @@ export default function AdminStudentsScreen() {
 
     pendingStudentRef.current = null;
 
-    setStudents((prev) => [saved, ...prev.filter((s) => s.id !== saved.id)]);
+    setStudents((prev) => [
+      saved,
+      ...prev.filter((s) => s.id !== saved.id),
+    ]);
     setSearch("");
-    setIsAddOpen(false);
-
-    showToast({
-      variant: "success",
-      title: t.studentsPage.studentAddedToast,
-      description: `${saved.fullName} ${t.studentsPage.studentAddedToastDesc}`,
-    });
+    setSuccessStudent(saved);
   }
 
-  async function handleEditStudent(data: AdminEditStudentData): Promise<void> {
+  // Edit student
+  async function handleEditStudent(updated: Student): Promise<void> {
+    if (selectedBatchId === null) {
+      throw new Error("Please select a batch first.");
+    }
+
     setError("");
-    const response = await apiRequest<StudentResponse>(`/api/students/${data.id}`, {
-      method: "PUT",
-      body: JSON.stringify({
-        fullName: data.fullName,
-        address: data.address,
-        parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
-        batchId: data.batchId,
-        gender: data.gender,
-      }),
-    });
-    const saved: AdminStudent = {
-      id: response.id,
-      rollNumber: `ST${String(response.id).padStart(3, "0")}`,
-      fullName: response.fullName,
-      address: response.address,
-      parentWhatsApp: response.parentWhatsapp,
-      gender: response.gender,
-      qrToken: response.qrToken,
-    };
-    setStudents((prev) => prev.map((s) => (s.id === saved.id ? saved : s)));
-    setEditStudent(null);
-    showToast({ variant: "success", title: t.studentsPage.updatedToastTitle, description: saved.fullName });
+
+    try {
+      const response = await apiRequest<StudentResponse>(
+        `/api/students/${updated.id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            fullName: updated.fullName,
+            address: updated.address,
+            parentWhatsapp: updated.parentWhatsApp.replace(/\s/g, ""),
+            batchId: selectedBatchId,
+            gender: updated.gender,
+          }),
+        },
+      );
+
+      const saved: Student = {
+        id: response.id,
+        rollNumber: `ST${String(response.id).padStart(3, "0")}`,
+        fullName: response.fullName,
+        address: response.address,
+        parentWhatsApp: response.parentWhatsapp,
+        gender: response.gender,
+        qrToken: response.qrToken,
+      };
+
+      setStudents((prev) =>
+        prev.map((s) => (s.id === saved.id ? saved : s)),
+      );
+
+      clearUpdateTimer();
+      setUpdatedStudent(saved);
+      updateTimerRef.current = setTimeout(() => {
+        setUpdatedStudent(null);
+        updateTimerRef.current = null;
+      }, 3000);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : t.studentsPage.failedUpdateStudent;
+      setError(message);
+      throw new Error(message);
+    }
   }
 
-  async function handleDeleteStudent(): Promise<void> {
-    if (deleteStudentId === null) return;
-    await apiRequest<void>(`/api/students/${deleteStudentId}`, { method: "DELETE" });
-    const deleted = students.find((s) => s.id === deleteStudentId);
-    setStudents((prev) => prev.filter((s) => s.id !== deleteStudentId));
-    setDeleteStudentId(null);
-    if (deleted) {
-      showToast({ variant: "success", title: t.studentsPage.removedToastTitle, description: `${deleted.fullName} ${t.studentsPage.removedToastDescSuffix}` });
+  // Delete student
+  async function handleDeleteStudent(studentId: number): Promise<void> {
+    const deleted = students.find((s) => s.id === studentId);
+    if (!deleted) return;
+
+    setError("");
+
+    try {
+      await apiRequest<void>(`/api/students/${studentId}`, {
+        method: "DELETE",
+      });
+
+      setStudents((prev) => prev.filter((s) => s.id !== studentId));
+
+      if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+
+      setDeletedStudent(deleted);
+      deleteTimerRef.current = setTimeout(() => {
+        setDeletedStudent(null);
+        deleteTimerRef.current = null;
+      }, 3000);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : t.studentsPage.failedDeleteStudent;
+      setError(message);
+      throw new Error(message);
     }
   }
 
@@ -332,16 +443,14 @@ export default function AdminStudentsScreen() {
     );
   });
 
-  const deleteStudentName = students.find((s) => s.id === deleteStudentId)?.fullName ?? "";
+  const selectedBatch = batches.find((b) => b.id === selectedBatchId);
 
   return (
     <section className="space-y-5">
       <div>
         <h1 className="text-2xl font-semibold">{t.studentsPage.title}</h1>
         <p className="mt-1 text-sm text-text-muted">
-          {language === "ur"
-            ? "تمام فعال بیچز کے طلبہ دیکھیں اور ان کا انتظام کریں۔"
-            : "View and manage students across all active batches."}
+          {t.studentsPage.superAdminSubtitle}
         </p>
       </div>
 
@@ -351,6 +460,7 @@ export default function AdminStudentsScreen() {
           <label htmlFor="admin-student-batch" className="text-sm font-medium">
             {t.common.selectBatch}
           </label>
+
           <select
             id="admin-student-batch"
             value={selectedBatchId ?? ""}
@@ -361,9 +471,9 @@ export default function AdminStudentsScreen() {
             }}
             className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary"
           >
-            {batches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.batchName}
+            {batches.map((batch) => (
+              <option key={batch.id} value={batch.id}>
+                {batch.batchName}
               </option>
             ))}
           </select>
@@ -378,153 +488,54 @@ export default function AdminStudentsScreen() {
       )}
 
       {!loadingBatches && batches.length === 0 && !error && (
-        <p className="text-sm text-text-muted">{t.common.noActiveBatchesFound}</p>
+        <p className="text-sm text-text-muted">
+          {t.common.noActiveBatchesFound}
+        </p>
       )}
 
       {error && <p className="text-sm text-red-500">{error}</p>}
-
-      {!loadingBatches && selectedBatchId !== null && (
-        <div className="flex items-center justify-between gap-3">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.studentsPage.searchPlaceholder}
-            className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary"
-          />
-          <button
-            type="button"
-            onClick={() => setIsAddOpen(true)}
-            className="shrink-0 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark"
-          >
-            {t.studentsPage.addStudent}
-          </button>
-        </div>
-      )}
 
       {loadingStudents ? (
         <DashboardSkeleton variant="students" />
       ) : (
         selectedBatchId !== null && (
           <LoadingReveal>
-            {filteredStudents.length === 0 && !error ? (
-              <p className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
-                {search ? t.studentsPage.noStudentsFound : (language === "ur" ? "اس بیچ میں کوئی طالب علم نہیں۔" : "No students in this batch.")}
-              </p>
-            ) : (
-              <div className="overflow-hidden rounded-xl border border-border bg-surface">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[500px] text-sm">
-                    <thead className="bg-surface-muted">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-text-muted">
-                          #
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-text-muted">
-                          {t.studentsPage.colStudentName}
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-text-muted">
-                          {t.studentsPage.colPhone}
-                        </th>
-                        <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-text-muted">
-                          {t.studentsPage.colAction}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {filteredStudents.map((student, index) => (
-                        <tr key={student.id} className="hover:bg-surface-muted/40">
-                          <td className="px-4 py-3 text-xs text-text-muted">
-                            {index + 1}
-                          </td>
-                          <td className="px-4 py-3">
-                            <p className="font-semibold">{student.fullName}</p>
-                            <p className="text-xs text-text-muted">{student.rollNumber}</p>
-                          </td>
-                          <td className="px-4 py-3 text-xs text-text-secondary">
-                            {student.parentWhatsApp}
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex justify-end gap-1">
-                              <button
-                                type="button"
-                                onClick={() => setQrStudent(student)}
-                                className="rounded-lg border border-border px-2 py-1.5 text-[10px] font-semibold text-text-secondary hover:bg-surface-muted"
-                              >
-                                QR
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (selectedBatchId === null) return;
-                                  setEditStudent({
-                                    id: student.id,
-                                    fullName: student.fullName,
-                                    address: student.address,
-                                    parentWhatsApp: student.parentWhatsApp,
-                                    gender: student.gender,
-                                    batchId: selectedBatchId,
-                                  });
-                                }}
-                                className="rounded-lg border border-primary/30 px-2 py-1.5 text-[10px] font-semibold text-primary hover:bg-primary/10"
-                              >
-                                {t.common.edit}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteStudentId(student.id)}
-                                className="rounded-lg border border-red-200 px-2 py-1.5 text-[10px] font-semibold text-red-600 hover:bg-red-50"
-                              >
-                                {t.common.delete}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="border-t border-border px-4 py-2.5 text-xs text-text-muted">
-                  {t.studentsPage.showingPrefix} {filteredStudents.length} {t.studentsPage.of} {students.length} {t.common.students}
-                </div>
-              </div>
-            )}
+            <StudentList
+              displayMode="teacher"
+              students={filteredStudents}
+              search={search}
+              onSearchChange={setSearch}
+              onAddStudent={handleAddStudent}
+              onEditStudent={handleEditStudent}
+              onDeleteStudent={handleDeleteStudent}
+              batchName={selectedBatch?.batchName}
+            />
           </LoadingReveal>
         )
       )}
 
-      {isAddOpen && (
-        <AdminAddStudentModal
-          isOpen={isAddOpen}
-          onClose={() => setIsAddOpen(false)}
-          onSubmit={handleAddStudent}
+      {successStudent && (
+        <StudentSuccessModal
+          student={successStudent}
+          onClose={() => setSuccessStudent(null)}
         />
       )}
 
-      {editStudent && (
-        <AdminEditStudentModal
-          student={editStudent}
-          onClose={() => setEditStudent(null)}
-          onSubmit={handleEditStudent}
+      {deletedStudent && (
+        <StudentRemovedToast
+          studentName={deletedStudent.fullName}
+          onDismiss={() => {
+            setDeletedStudent(null);
+            if (deleteTimerRef.current) {
+              clearTimeout(deleteTimerRef.current);
+              deleteTimerRef.current = null;
+            }
+          }}
         />
       )}
 
-      {deleteStudentId !== null && (
-        <AdminDeleteStudentModal
-          studentName={deleteStudentName}
-          onClose={() => setDeleteStudentId(null)}
-          onConfirm={handleDeleteStudent}
-        />
-      )}
-
-      {qrStudent && (
-        <AdminStudentQRModal
-          studentName={qrStudent.fullName}
-          rollNumber={qrStudent.rollNumber}
-          qrToken={qrStudent.qrToken}
-          onClose={() => setQrStudent(null)}
-        />
+      {updatedStudent && (
+        <StudentUpdatedToast studentName={updatedStudent.fullName} />
       )}
     </section>
   );

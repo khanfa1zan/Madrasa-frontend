@@ -9,24 +9,17 @@ import {
   UserRound,
   Users,
   Wallet,
-  LayoutDashboard,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLanguage } from "@/providers/LanguageProvider";
 
 export default function AdminBottomNav() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const shouldReduceMotion = useReducedMotion();
 
   const navItems = [
-    {
-      label: language === "ur" ? "جائزہ" : "Overview",
-      href: "/admin",
-      icon: LayoutDashboard,
-      requiresBatch: false,
-    },
     {
       label: t.nav.batches,
       href: "/admin/batches",
@@ -96,7 +89,7 @@ export default function AdminBottomNav() {
       </AnimatePresence>
 
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.05)] backdrop-blur-xl">
-        <div className="fix grid grid-cols-6 py-2">
+        <div className="fix grid grid-cols-5 py-2">
           {navItems.map((item) => {
             const disabled = item.requiresBatch && !hasBatch;
             const isActive = pathname === item.href;
@@ -125,13 +118,13 @@ export default function AdminBottomNav() {
                   }
                   className="flex flex-col items-center gap-1"
                 >
-                  <Icon size={20} strokeWidth={isActive ? 2.4 : 1.8} />
+                  <Icon size={21} strokeWidth={isActive ? 2.4 : 1.8} />
                   <span>{item.label}</span>
                 </motion.span>
               </>
             );
 
-            const className = `relative flex flex-col items-center gap-1 rounded-lg py-1 text-[9px] font-medium transition-colors duration-200 ${
+            const className = `relative flex flex-col items-center gap-1 rounded-lg py-1 text-[10px] font-medium transition-colors duration-200 ${
               disabled
                 ? "cursor-not-allowed text-gray-400 opacity-50"
                 : isActive

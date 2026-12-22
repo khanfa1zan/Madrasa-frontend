@@ -1,7 +1,5 @@
-"use client";
-
-import AdminScreen from "@/components/admin/home/AdminScreen";
+import { redirect } from "next/navigation";
 
 export default function AdminPage() {
-  return <AdminScreen />;
+  redirect("/admin/batches");
 }
