@@ -1,13 +1,7 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Noto_Nastaliq_Urdu } from "next/font/google";
+import { Noto_Nastaliq_Urdu } from "next/font/google";
 import "./globals.css";
 import AppProviders from "@/providers/AppProvider";
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-plus-jakarta-sans",
-  display: "swap",
-});
 
 const notoNastaliqUrdu = Noto_Nastaliq_Urdu({
   subsets: ["arabic"],
@@ -29,7 +23,8 @@ export default function RootLayout({
   return (
     <html lang="ur" dir="rtl">
       <body
-        className={`${plusJakartaSans.variable} ${notoNastaliqUrdu.variable} antialiased`}
+        className={`${notoNastaliqUrdu.variable} antialiased`}
+        style={{ fontFamily: "var(--font-urdu), sans-serif" }}
       >
         <AppProviders>{children}</AppProviders>
       </body>
