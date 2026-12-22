@@ -40,6 +40,7 @@ export default function CreateBatchModal({
   const { showToast } = useToast();
   const [form, setForm] = useState(initialForm);
   const [teachers, setTeachers] = useState<BatchTeacher[]>([]);
+  const [existingBatchNames, setExistingBatchNames] = useState<string[]>([]);
   const [selectedTeacherId, setSelectedTeacherId] = useState<number | null>(
     null,
   );
@@ -56,6 +57,9 @@ export default function CreateBatchModal({
           apiRequest<Batch[]>("/api/batches"),
         ]);
         setTeachers(teachersResult);
+        setExistingBatchNames(
+          batchesResult.map((batch) => batch.batchName.trim().toLowerCase()),
+        );
         setAssignedBatches(
           batchesResult
             .filter((batch) => batch.teacher !== null)
@@ -84,6 +88,15 @@ export default function CreateBatchModal({
 
     if (selectedTeacherId === null) {
       setError("Select one teacher.");
+      return;
+    }
+
+    if (
+      existingBatchNames.includes(form.batchName.trim().toLowerCase())
+    ) {
+      setError(
+        `A batch named "${form.batchName.trim()}" already exists. Please choose a different name.`,
+      );
       return;
     }
 

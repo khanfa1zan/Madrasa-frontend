@@ -560,7 +560,7 @@ export default function AddStudentModal({
                                 ),
                               )
                             }
-                            className="h-4 w-4"
+                            className="h-4 w-4 accent-primary"
                           />
                           <span className="text-sm text-text-muted">
                             {t.studentsPage.unpaid}
@@ -582,7 +582,7 @@ export default function AddStudentModal({
                                 ),
                               )
                             }
-                            className="h-4 w-4"
+                            className="h-4 w-4 accent-primary"
                           />
                           <span className="text-sm text-text-muted">
                             {t.studentsPage.paid}

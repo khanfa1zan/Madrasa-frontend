@@ -9,8 +9,6 @@ import {
   MapPin,
   Maximize2,
   Phone,
-  QrCode,
-  ShieldCheck,
   User,
   Users,
   X,
@@ -305,19 +303,6 @@ export default function StudentDetailsModal({
                   >
                     {isGirl ? t.common.girl : t.common.boy}
                   </span>
-                  {student.isActive !== undefined && (
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                        student.isActive
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-surface-muted text-text-muted"
-                      }`}
-                    >
-                      {student.isActive
-                        ? t.studentsPage.activeStatus
-                        : t.studentsPage.inactiveStatus}
-                    </span>
-                  )}
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-text-secondary sm:justify-start">
@@ -375,16 +360,6 @@ export default function StudentDetailsModal({
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-border bg-background/60 p-3">
-                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-text-muted">
-                    <Calendar size={12} className="text-primary" />
-                    {t.studentsPage.dobLabel}
-                  </p>
-                  <p className="mt-1 text-sm font-medium text-text-muted">
-                    {t.studentsPage.notRecorded}
-                  </p>
-                </div>
-
                 <div className="rounded-xl border border-border bg-background/60 p-3 sm:col-span-2">
                   <p className="flex items-center gap-1.5 text-[11px] font-medium text-text-muted">
                     <MapPin size={12} className="text-primary" />
@@ -407,40 +382,6 @@ export default function StudentDetailsModal({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {renderDocumentCard(t.studentsPage.frontSide, frontDoc)}
                 {renderDocumentCard(t.studentsPage.backSide, backDoc)}
-              </div>
-            </div>
-
-            {/* C. Additional Information */}
-            <div>
-              <h4 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-text-muted">
-                <ShieldCheck size={14} className="text-primary" />
-                {t.studentsPage.detailsSectionAdditional}
-              </h4>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-border bg-background/60 p-3">
-                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-text-muted">
-                    <QrCode size={12} className="text-primary" />
-                    {t.studentsPage.colQrCode}
-                  </p>
-                  <p
-                    dir="ltr"
-                    className="mt-1 truncate font-mono text-xs font-semibold text-text-primary"
-                  >
-                    {student.qrToken || t.studentsPage.qrUnavailable}
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-border bg-background/60 p-3">
-                  <p className="text-[11px] font-medium text-text-muted">
-                    {t.studentsPage.accountStatusLabel}
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-text-primary">
-                    {student.isActive === false
-                      ? t.studentsPage.inactiveStatus
-                      : t.studentsPage.activeStatus}
-                  </p>
-                </div>
               </div>
             </div>
           </div>

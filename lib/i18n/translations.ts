@@ -805,7 +805,7 @@ export const translations = {
         "Apne assigned batch ke talaba dekhein aur manage karein.",
       selectedBatch: "Selected batch",
       addStudent: "+ Talib-e-ilm add karein",
-      studentsFound: "Talaba mile",
+      studentsFound: "Total Talaba",
       gender: "Gender",
       searchPlaceholder: "Name, roll no. ya address se search karein...",
       showingPrefix: "Dikh rahe hain",
