@@ -8,9 +8,8 @@ import { useLanguage } from "@/providers/LanguageProvider";
 import AdminMarkAttendance from "./AdminMarkAttendance";
 import AdminViewAttendance from "./AdminViewAttendance";
 import AdminQRAttendance from "./AdminQRAttendance";
-import AdminTeacherReport from "./AdminTeacherReport";
 
-type AttendanceTab = "MARK" | "VIEW" | "QR" | "TEACHER_REPORT";
+type AttendanceTab = "MARK" | "VIEW" | "QR";
 
 interface Batch {
   id: number;
@@ -37,7 +36,7 @@ export default function AdminAttendanceScreen() {
   const batchIdParam = searchParams.get("batchId");
   const batchId = batchIdParam ? Number(batchIdParam) : null;
 
-  const [activeTab, setActiveTab] = useState<AttendanceTab>("QR");
+  const [activeTab, setActiveTab] = useState<AttendanceTab>("MARK");
   const [batches, setBatches] = useState<Batch[]>([]);
   const [loadingBatches, setLoadingBatches] = useState(true);
 
@@ -47,7 +46,7 @@ export default function AdminAttendanceScreen() {
         const response = await apiRequest<Batch[]>("/api/batches/active");
         setBatches(response);
       } catch {
-        // silent
+        // silent — batch list is only needed for the selector
       } finally {
         setLoadingBatches(false);
       }
@@ -56,10 +55,9 @@ export default function AdminAttendanceScreen() {
   }, []);
 
   const tabs: { label: string; value: AttendanceTab }[] = [
-    { label: t.attendancePage.tabQr, value: "QR" },
     { label: t.attendancePage.tabMark, value: "MARK" },
     { label: t.attendancePage.tabView, value: "VIEW" },
-    { label: t.attendancePage.tabTeacher ?? "Teacher Report", value: "TEACHER_REPORT" },
+    { label: t.attendancePage.tabQr, value: "QR" },
   ];
 
   return (
@@ -68,8 +66,8 @@ export default function AdminAttendanceScreen() {
         <h1 className="text-2xl font-semibold">{t.attendancePage.title}</h1>
         <p className="mt-1 text-sm text-text-muted">
           {language === "ur"
-            ? "طلبہ اور اساتذہ کی حاضری کا انتظام کریں۔"
-            : "Manage students and teacher attendance."}
+            ? "طلبہ کی حاضری کا انتظام اور جائزہ لیں۔"
+            : "Manage and view student attendance."}
         </p>
       </div>
 
@@ -84,7 +82,9 @@ export default function AdminAttendanceScreen() {
               <Skeleton className="h-12 w-full rounded-xl" />
             </div>
           ) : batches.length === 0 ? (
-            <p className="text-sm text-text-muted">{t.common.noActiveBatchesFound}</p>
+            <p className="text-sm text-text-muted">
+              {t.common.noActiveBatchesFound}
+            </p>
           ) : (
             <select
               defaultValue=""
@@ -99,7 +99,8 @@ export default function AdminAttendanceScreen() {
               </option>
               {batches.map((batch) => (
                 <option key={batch.id} value={batch.id}>
-                  {batch.batchName} · {formatTime(batch.startTime)} – {formatTime(batch.endTime)}
+                  {batch.batchName} · {formatTime(batch.startTime)} –{" "}
+                  {formatTime(batch.endTime)}
                 </option>
               ))}
             </select>
@@ -113,7 +114,7 @@ export default function AdminAttendanceScreen() {
 
       {batchId && (
         <>
-          <div className="grid grid-cols-4 rounded-xl bg-surface-muted p-1">
+          <div className="grid grid-cols-3 rounded-xl bg-surface-muted p-1">
             {tabs.map((tab) => (
               <button
                 key={tab.value}
@@ -132,7 +133,6 @@ export default function AdminAttendanceScreen() {
           {activeTab === "MARK" && <AdminMarkAttendance batchId={batchId} />}
           {activeTab === "VIEW" && <AdminViewAttendance batchId={batchId} />}
           {activeTab === "QR" && <AdminQRAttendance batchId={batchId} />}
-          {activeTab === "TEACHER_REPORT" && <AdminTeacherReport batchId={batchId} />}
         </>
       )}
     </section>

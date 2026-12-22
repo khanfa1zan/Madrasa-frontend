@@ -31,7 +31,7 @@ export default function AttendanceScreen() {
   const { showToast } = useToast();
   const { t } = useLanguage();
 
-  const [activeTab, setActiveTab] = useState<AttendanceTab>("QR");
+  const [activeTab, setActiveTab] = useState<AttendanceTab>("MARK");
   const [teacherMarked, setTeacherMarked] = useState(false);
   const [highlightTeacherCard, setHighlightTeacherCard] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -137,9 +137,9 @@ export default function AttendanceScreen() {
   }
 
   const tabs: { label: string; value: AttendanceTab }[] = [
-    { label: t.attendancePage.tabQr, value: "QR" },
     { label: t.attendancePage.tabMark, value: "MARK" },
     { label: t.attendancePage.tabView, value: "VIEW" },
+    { label: t.attendancePage.tabQr, value: "QR" },
   ];
 
   return (
