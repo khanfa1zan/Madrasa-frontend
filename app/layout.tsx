@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
-import { Noto_Nastaliq_Urdu } from "next/font/google";
+import { Poppins, Noto_Nastaliq_Urdu } from "next/font/google";
 import "./globals.css";
 import AppProviders from "@/providers/AppProvider";
+
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-poppins",
+  display: "swap",
+});
 
 const notoNastaliqUrdu = Noto_Nastaliq_Urdu({
   subsets: ["arabic"],
@@ -23,8 +30,7 @@ export default function RootLayout({
   return (
     <html lang="ur" dir="rtl">
       <body
-        className={`${notoNastaliqUrdu.variable} antialiased`}
-        style={{ fontFamily: "var(--font-urdu), sans-serif" }}
+        className={`${poppins.variable} ${notoNastaliqUrdu.variable} antialiased`}
       >
         <AppProviders>{children}</AppProviders>
       </body>

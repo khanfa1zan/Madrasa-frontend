@@ -27,7 +27,7 @@
   --content-width: 1180px;
 
   /* Typography */
-  --font-primary: var(--font-plus-jakarta-sans);
+  --font-primary: var(--font-poppins);
   --font-urdu: "Noto Nastaliq Urdu", serif;
 }
 
@@ -79,6 +79,11 @@ html[dir="rtl"] body {
   font-family: var(--font-urdu), var(--font-primary), sans-serif;
 }
 
+/* When language is Urdu (ur) - use Nastaliq */
+html[lang="ur"] body {
+  font-family: var(--font-urdu), var(--font-primary), sans-serif;
+}
+
 /* Urdu Typography Improvements */
 html[dir="rtl"] {
   line-height: 1.8;
@@ -91,7 +96,7 @@ html[dir="rtl"] textarea {
   line-height: 1.6;
 }
 
-/* Ensure proper rendering for mixed content */
+/* Ensure English/Hinglish text uses Poppins for clean minimal look */
 html[dir="rtl"] [dir="ltr"] {
   font-family: var(--font-primary), sans-serif;
   line-height: 1.5;
