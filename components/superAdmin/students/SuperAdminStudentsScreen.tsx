@@ -162,7 +162,6 @@ export default function SuperAdminStudentsScreen() {
 
         const mappedStudents: Student[] = sortedStudents.map((student) => ({
           id: student.id,
-          rollNumber: `ST${String(student.id).padStart(3, "0")}`,
           fullName: student.fullName,
           address: student.address,
           parentWhatsApp: student.parentWhatsapp,
@@ -242,7 +241,6 @@ export default function SuperAdminStudentsScreen() {
 
       const savedStudent: Student = {
         id: response.id,
-        rollNumber: `ST${String(response.id).padStart(3, "0")}`,
         fullName: response.fullName,
         address: response.address,
         parentWhatsApp: response.parentWhatsapp,
@@ -399,7 +397,6 @@ export default function SuperAdminStudentsScreen() {
 
     const newStudent: Student = {
       id: pending.student.id,
-      rollNumber: `ST${String(pending.student.id).padStart(3, "0")}`,
       fullName: pending.student.fullName,
       address: pending.student.address,
       parentWhatsApp: pending.student.parentWhatsapp,
@@ -460,7 +457,6 @@ export default function SuperAdminStudentsScreen() {
 
     return (
       student.fullName.toLowerCase().includes(query) ||
-      student.rollNumber.toLowerCase().includes(query) ||
       student.address.toLowerCase().includes(query)
     );
   });

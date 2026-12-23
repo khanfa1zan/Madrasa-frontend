@@ -143,7 +143,6 @@ export default function AdminStudentsScreen() {
         setStudents(
           sorted.map((s) => ({
             id: s.id,
-            rollNumber: `ST${String(s.id).padStart(3, "0")}`,
             fullName: s.fullName,
             address: s.address,
             parentWhatsApp: s.parentWhatsapp,
@@ -333,7 +332,6 @@ export default function AdminStudentsScreen() {
 
     const saved: Student = {
       id: pending.student.id,
-      rollNumber: `ST${String(pending.student.id).padStart(3, "0")}`,
       fullName: pending.student.fullName,
       address: pending.student.address,
       parentWhatsApp: pending.student.parentWhatsapp,
@@ -379,7 +377,6 @@ export default function AdminStudentsScreen() {
 
       const saved: Student = {
         id: response.id,
-        rollNumber: `ST${String(response.id).padStart(3, "0")}`,
         fullName: response.fullName,
         address: response.address,
         parentWhatsApp: response.parentWhatsapp,
@@ -438,7 +435,6 @@ export default function AdminStudentsScreen() {
     const q = search.toLowerCase();
     return (
       s.fullName.toLowerCase().includes(q) ||
-      s.rollNumber.toLowerCase().includes(q) ||
       s.address.toLowerCase().includes(q)
     );
   });

@@ -21,6 +21,7 @@ interface StudentPhotoAvatarProps {
   fullName: string;
   size?: "sm" | "md" | "lg";
   className?: string;
+  onClick?: (photoUrl: string | null) => void;
 }
 
 function getInitials(fullName: string): string {
@@ -52,6 +53,7 @@ function StudentPhotoAvatarInner({
   fullName,
   size = "lg",
   className = "",
+  onClick,
 }: StudentPhotoAvatarProps) {
   const initialCached = getFreshCachedPhoto(studentId);
 
@@ -105,7 +107,7 @@ function StudentPhotoAvatarInner({
   const initials = getInitials(fullName);
   const showImage = Boolean(photoUrl) && !imageError;
 
-  return (
+  const inner = (
     <div
       className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-light font-bold text-primary ${sizeClasses[size]} ${className}`}
     >
@@ -143,6 +145,21 @@ function StudentPhotoAvatarInner({
       )}
     </div>
   );
+
+  if (onClick && showImage && imageLoaded) {
+    return (
+      <button
+        type="button"
+        onClick={() => onClick(photoUrl)}
+        className="shrink-0 cursor-zoom-in rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        aria-label="View full photo"
+      >
+        {inner}
+      </button>
+    );
+  }
+
+  return inner;
 }
 
 /**

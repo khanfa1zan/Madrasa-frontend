@@ -150,7 +150,6 @@ export default function AdminFeesScreen() {
             const pendingMonths = arrearsMap[fee.studentId] ?? [];
             return {
               id: fee.studentId,
-              rollNumber: `ST${String(fee.studentId).padStart(3, "0")}`,
               fullName: fee.studentName,
               status: pendingMonths.length === 0 ? "PAID" : "OVERDUE",
               overdueMonths: pendingMonths.length,

@@ -68,6 +68,7 @@ export default function StudentDetailsModal({
     title: string;
     url: string;
   } | null>(null);
+  const [enlargedPhoto, setEnlargedPhoto] = useState<string | null>(null);
 
   useEffect(() => {
     if (!student) return;
@@ -124,7 +125,9 @@ export default function StudentDetailsModal({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (enlargedDoc) {
+      if (enlargedPhoto) {
+        setEnlargedPhoto(null);
+      } else if (enlargedDoc) {
         setEnlargedDoc(null);
       } else {
         onClose();
@@ -133,7 +136,7 @@ export default function StudentDetailsModal({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [student, enlargedDoc, onClose]);
+  }, [student, enlargedDoc, enlargedPhoto, onClose]);
 
   if (!student) return null;
 
@@ -287,6 +290,7 @@ export default function StudentDetailsModal({
                 fullName={student.fullName}
                 size="lg"
                 className="h-20 w-20 border-2 border-white shadow-sm ring-2 ring-primary/20"
+                onClick={(url) => { if (url) setEnlargedPhoto(url); }}
               />
 
               <div className="min-w-0 flex-1">
@@ -306,12 +310,6 @@ export default function StudentDetailsModal({
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-text-secondary sm:justify-start">
-                  <span className="font-medium text-primary">
-                    {t.common.rollShort} {student.rollNumber}
-                  </span>
-                  <span>
-                    {t.studentsPage.studentIdLabel}: #{student.id}
-                  </span>
                   <span>
                     {t.studentsPage.batchLabel}: {resolvedBatch}
                   </span>
@@ -429,6 +427,36 @@ export default function StudentDetailsModal({
               alt={`${student.fullName} — ${enlargedDoc.title}`}
               onClick={(event) => event.stopPropagation()}
               className="max-h-[82vh] max-w-full rounded-xl object-contain shadow-2xl"
+            />
+          </div>
+        )}
+
+        {/* Fullscreen Profile Photo Viewer */}
+        {enlargedPhoto && (
+          <div
+            onClick={(event) => {
+              event.stopPropagation();
+              setEnlargedPhoto(null);
+            }}
+            className="fixed inset-0 z-[130] flex items-center justify-center bg-black/90 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={student.fullName}
+          >
+            <button
+              type="button"
+              onClick={() => setEnlargedPhoto(null)}
+              aria-label={t.common.close}
+              className="absolute end-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+            >
+              <X size={18} />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={enlargedPhoto}
+              alt={student.fullName}
+              onClick={(event) => event.stopPropagation()}
+              className="max-h-[85dvh] max-w-[85dvw] rounded-2xl object-contain shadow-2xl"
             />
           </div>
         )}

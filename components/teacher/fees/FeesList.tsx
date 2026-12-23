@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from "framer-motion";
 
 export interface FeeStudent {
   id: number;
-  rollNumber: string;
   fullName: string;
   status: "PAID" | "OVERDUE";
   overdueMonths: number;
@@ -36,8 +35,7 @@ export default function FeesList({ students, onMarkPaid }: FeesListProps) {
 
     return students.filter((student) => {
       const matchesSearch =
-        student.fullName.toLowerCase().includes(query) ||
-        student.rollNumber.toLowerCase().includes(query);
+        student.fullName.toLowerCase().includes(query);
 
       const matchesStatus =
         activeFilter === "ALL" || getStatus(student) === activeFilter;
@@ -90,7 +88,7 @@ export default function FeesList({ students, onMarkPaid }: FeesListProps) {
         type="search"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
-        placeholder="Search by student name or roll number..."
+        placeholder="Search by student name..."
         className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary"
       />
 

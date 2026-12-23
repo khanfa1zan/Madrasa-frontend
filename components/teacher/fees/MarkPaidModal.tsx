@@ -77,7 +77,7 @@ export default function MarkPaidModal({
           <div>
             <h2 className="text-lg font-bold">Mark Fees as Paid</h2>
             <p className="mt-1 text-sm text-text-muted">
-              {student.fullName} · {student.rollNumber}
+              {student.fullName}
             </p>
           </div>
 

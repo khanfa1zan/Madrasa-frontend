@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { UserCheck, Users, UserX, Pencil, ChevronDown } from "lucide-react";
+import { UserCheck, Users, UserX, Pencil } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api/api-client";
 import {
   ListSkeleton,
@@ -134,7 +134,6 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   const [fromDate, setFromDate] = useState(() => getDateRange("TODAY").from);
   const [toDate, setToDate] = useState(() => getDateRange("TODAY").to);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | AttendanceStatus>("ALL");
   const [selectedMonth, setSelectedMonth] = useState(getLocalDate().slice(0, 7));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -145,9 +144,6 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   const [editDate, setEditDate] = useState<string>(getLocalDate());
   const [editStudents, setEditStudents] = useState<EditStudent[]>([]);
   const [loadingEdit, setLoadingEdit] = useState(false);
-
-  // For multi-day views: date picker inside modal opener
-  const [matrixEditDate, setMatrixEditDate] = useState<string>(getLocalDate());
 
   const loadAttendance = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -268,15 +264,10 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
 
   const filteredRecords = useMemo(
     () =>
-      records.filter((record) => {
-        const matchesSearch = record.studentName
-          .toLowerCase()
-          .includes(search.toLowerCase());
-        const matchesStatus =
-          statusFilter === "ALL" || record.status === statusFilter;
-        return matchesSearch && matchesStatus;
-      }),
-    [records, search, statusFilter],
+      records.filter((record) =>
+        record.studentName.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [records, search],
   );
 
   const dates = useMemo(
@@ -306,17 +297,11 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
     });
 
     return Array.from(studentMap.values())
-      .filter((student) => {
-        const matchesSearch = student.studentName
-          .toLowerCase()
-          .includes(search.toLowerCase());
-        const matchesStatus =
-          statusFilter === "ALL" ||
-          Array.from(student.attendance.values()).includes(statusFilter);
-        return matchesSearch && matchesStatus;
-      })
+      .filter((student) =>
+        student.studentName.toLowerCase().includes(search.toLowerCase()),
+      )
       .sort((a, b) => a.studentName.localeCompare(b.studentName));
-  }, [records, search, statusFilter]);
+  }, [records, search]);
 
   const totalPresent = records.filter((r) => r.status === "PRESENT").length;
   const totalAbsent = records.filter((r) => r.status === "ABSENT").length;
@@ -468,27 +453,14 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
         </div>
       )}
 
-      {/* Search + status filter */}
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <input
-          type="text"
-          placeholder={t.attendancePage.searchStudentPlaceholder}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-        />
-        <select
-          value={statusFilter}
-          onChange={(event) =>
-            setStatusFilter(event.target.value as "ALL" | AttendanceStatus)
-          }
-          className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-        >
-          <option value="ALL">{t.attendancePage.allStatus}</option>
-          <option value="PRESENT">{t.common.present}</option>
-          <option value="ABSENT">{t.common.absent}</option>
-        </select>
-      </div>
+      {/* Search — full width, no status dropdown */}
+      <input
+        type="text"
+        placeholder={t.attendancePage.searchStudentPlaceholder}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+      />
 
       {/* Attendance Records */}
       {loading ? (
@@ -514,12 +486,12 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
         </div>
       ) : filter === "TODAY" ? (
         <>
-          {/* TODAY: single global Edit button ABOVE the cards */}
-          {filteredRecords.length > 0 && (
+          {/* TODAY: Edit button sits between stats and the list — natural flow */}
+          {filteredRecords.length > 0 && !isSunday(fromDate) && (
             <button
               type="button"
               onClick={() => void openEditModal(fromDate)}
-              disabled={loadingEdit || isSunday(fromDate)}
+              disabled={loadingEdit}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary-light/60 px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loadingEdit ? (
@@ -579,51 +551,38 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
         </div>
       ) : (
         <LoadingReveal>
-          {/* Multi-day: single global Edit button ABOVE the matrix */}
-          {hasEditableDates && (
-            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-              {/* Date selector for multi-day edit */}
-              <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
-                <ChevronDown size={14} className="shrink-0 text-text-muted" />
-                <select
-                  value={matrixEditDate}
-                  onChange={(e) => setMatrixEditDate(e.target.value)}
-                  className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-                  aria-label={t.attendancePage.selectEditDate}
-                >
-                  {dates
-                    .filter((d) => !isSunday(d) && records.some((r) => r.date === d))
-                    .map((d) => (
-                      <option key={d} value={d}>
-                        {formatDate(d, locale)}
-                      </option>
-                    ))}
-                </select>
-              </div>
-              <button
-                type="button"
-                onClick={() => void openEditModal(matrixEditDate)}
-                disabled={loadingEdit || !matrixEditDate}
-                className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary-light/60 px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {loadingEdit ? (
-                  <span className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                ) : (
-                  <Pencil size={15} />
-                )}
-                {t.attendancePage.editAttendance}
-              </button>
-            </div>
-          )}
-
           <div className="overflow-hidden rounded-xl border border-border bg-surface">
-            <div className="border-b border-border px-4 py-3">
-              <h3 className="text-sm font-semibold">
-                {t.attendancePage.attendanceOverview}
-              </h3>
-              <p className="mt-1 text-xs text-text-muted">
-                {formatDate(fromDate, locale)} – {formatDate(toDate, locale)}
-              </p>
+            {/* Card header: title + date range on left, Edit button on right */}
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <div>
+                <h3 className="text-sm font-semibold">
+                  {t.attendancePage.attendanceOverview}
+                </h3>
+                <p className="mt-0.5 text-xs text-text-muted">
+                  {formatDate(fromDate, locale)} – {formatDate(toDate, locale)}
+                </p>
+              </div>
+
+              {hasEditableDates && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const latestDate = [...dates]
+                      .reverse()
+                      .find((d) => !isSunday(d) && records.some((r) => r.date === d));
+                    if (latestDate) void openEditModal(latestDate);
+                  }}
+                  disabled={loadingEdit}
+                  className="flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary-light/60 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loadingEdit ? (
+                    <span className="size-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                  ) : (
+                    <Pencil size={13} />
+                  )}
+                  {t.attendancePage.editAttendance}
+                </button>
+              )}
             </div>
 
             <div className="overflow-x-auto">

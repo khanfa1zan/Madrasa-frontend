@@ -159,9 +159,6 @@ export default function StudentList({
             <table className="w-full min-w-[680px] text-start">
               <thead className="bg-surface-muted">
                 <tr className="text-xs uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-3 text-center">
-                    {t.studentsPage.colIndex}
-                  </th>
                   <th className="px-3 py-3">{t.studentsPage.colStudentName}</th>
                   <th className="px-3 py-3">{t.studentsPage.colAddress}</th>
                   <th className="px-3 py-3">{t.studentsPage.colPhone}</th>
@@ -177,7 +174,7 @@ export default function StudentList({
               </thead>
 
               <tbody className="divide-y divide-border">
-                {students.map((student, index) => (
+                {students.map((student) => (
                   <tr
                     key={student.id}
                     onClick={
@@ -189,10 +186,6 @@ export default function StudentList({
                       isSuperAdmin ? "cursor-pointer" : ""
                     }`}
                   >
-                    <td className="px-4 py-4 text-center text-sm font-semibold text-primary">
-                      {String(index + 1).padStart(2, "0")}
-                    </td>
-
                     <td className="px-3 py-4">
                       <div className="flex items-center gap-2.5">
                         <StudentPhotoAvatar
@@ -220,9 +213,7 @@ export default function StudentList({
                               {student.fullName}
                             </p>
                           )}
-                          <p className="mt-0.5 text-xs text-text-muted">
-                            {t.common.rollShort} {student.rollNumber}
-                          </p>
+
                         </div>
                       </div>
                     </td>

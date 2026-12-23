@@ -49,11 +49,6 @@ export default function StudentSuccessModal({
 
             <div className="space-y-3 border-t border-border pt-3 text-sm">
               <div className="flex justify-between gap-3">
-                <span className="text-text-muted">Roll No</span>
-                <span className="font-semibold">{student.rollNumber}</span>
-              </div>
-
-              <div className="flex justify-between gap-3">
                 <span className="text-text-muted">Guardian WhatsApp</span>
                 <span dir="ltr" className="font-semibold">
                   {student.parentWhatsApp}
