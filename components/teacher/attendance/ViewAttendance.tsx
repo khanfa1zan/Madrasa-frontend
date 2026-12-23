@@ -13,7 +13,7 @@ import { useToast } from "@/providers/ToastProvider";
 import EditAttendanceModal, {
   type EditStudent,
 } from "@/components/teacher/attendance/EditAttendanceModal";
-// 
+//
 type AttendanceStatus = "PRESENT" | "ABSENT";
 type Gender = "BOY" | "GIRL";
 
@@ -134,7 +134,9 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   const [fromDate, setFromDate] = useState(() => getDateRange("TODAY").from);
   const [toDate, setToDate] = useState(() => getDateRange("TODAY").to);
   const [search, setSearch] = useState("");
-  const [selectedMonth, setSelectedMonth] = useState(getLocalDate().slice(0, 7));
+  const [selectedMonth, setSelectedMonth] = useState(
+    getLocalDate().slice(0, 7),
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
@@ -180,9 +182,7 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
 
       if (requestId !== requestIdRef.current) return;
 
-      setTotalBatchStudents(
-        batchStudents.filter((s) => s.isActive).length,
-      );
+      setTotalBatchStudents(batchStudents.filter((s) => s.isActive).length);
 
       setRecords(
         responses.flat().map((item) => ({
@@ -293,7 +293,9 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
           attendance: new Map(),
         });
       }
-      studentMap.get(record.studentId)!.attendance.set(record.date, record.status);
+      studentMap
+        .get(record.studentId)!
+        .attendance.set(record.date, record.status);
     });
 
     return Array.from(studentMap.values())
@@ -307,7 +309,9 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   const totalAbsent = records.filter((r) => r.status === "ABSENT").length;
 
   // Determine whether we have any editable (non-Sunday) dates in range
-  const hasEditableDates = dates.some((d) => !isSunday(d) && records.some((r) => r.date === d));
+  const hasEditableDates = dates.some(
+    (d) => !isSunday(d) && records.some((r) => r.date === d),
+  );
 
   const handleFilterChange = (value: DateFilter) => {
     setFilter(value);
@@ -453,7 +457,6 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
         </div>
       )}
 
-
       {/* Search — full width, no status dropdown */}
       <input
         type="text"
@@ -516,7 +519,9 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
                   className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div>
-                    <p className="font-medium text-text">{record.studentName}</p>
+                    <p className="font-medium text-text">
+                      {record.studentName}
+                    </p>
                     <p className="mt-1 text-xs text-text-muted">
                       {formatDate(record.date, locale)}
                     </p>
@@ -570,7 +575,10 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
                   onClick={() => {
                     const latestDate = [...dates]
                       .reverse()
-                      .find((d) => !isSunday(d) && records.some((r) => r.date === d));
+                      .find(
+                        (d) =>
+                          !isSunday(d) && records.some((r) => r.date === d),
+                      );
                     if (latestDate) void openEditModal(latestDate);
                   }}
                   disabled={loadingEdit}
@@ -678,6 +686,7 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
           batchId={batchId}
           date={editDate}
           students={editStudents}
+          availableDates={dates}
           onClose={() => setEditModalOpen(false)}
           onSaved={() => {
             setEditModalOpen(false);

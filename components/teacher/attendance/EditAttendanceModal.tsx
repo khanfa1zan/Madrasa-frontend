@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { X, CalendarDays, Pencil } from "lucide-react";
+import { useState, useEffect } from "react";
+import { X, CalendarDays, Pencil, ChevronDown } from "lucide-react";
 import { apiRequest, ApiError } from "@/lib/api/api-client";
 import LoadingButton from "@/components/ui/LoadingButton";
 import { useLanguage } from "@/providers/LanguageProvider";
 import { useToast } from "@/providers/ToastProvider";
+import { useScrollLock } from "@/hooks/useScrollLock";
 
 type AttendanceStatus = "PRESENT" | "ABSENT";
 type Gender = "BOY" | "GIRL";
@@ -33,12 +34,25 @@ interface AttendanceResponse {
   markedAt: string;
 }
 
+interface StudentResponse {
+  id: number;
+  fullName: string;
+  gender: Gender;
+  isActive: boolean;
+}
+
 interface EditAttendanceModalProps {
   batchId: number;
   date: string;
   students: EditStudent[];
   onClose: () => void;
   onSaved: () => void;
+  availableDates?: string[]; // Optional: list of dates with attendance records
+}
+
+interface AttendanceDateOption {
+  date: string;
+  label: string;
 }
 
 const uniformOptions: Record<Gender, string[]> = {
@@ -57,23 +71,112 @@ function formatDisplayDate(date: string, locale: string): string {
 
 export default function EditAttendanceModal({
   batchId,
-  date,
+  date: initialDate,
   students: initialStudents,
   onClose,
   onSaved,
+  availableDates = [],
 }: EditAttendanceModalProps) {
   const { language, t } = useLanguage();
   const { showToast } = useToast();
   const locale = language === "ur" ? "ur-PK" : "en-IN";
 
+  // Date picker state
+  const [selectedDate, setSelectedDate] = useState(initialDate);
+  const [loadingDateChange, setLoadingDateChange] = useState(false);
+  const [showDateDropdown, setShowDateDropdown] = useState(false);
+  const [dateOptions, setDateOptions] = useState<AttendanceDateOption[]>([]);
+
+  // Attendance editing state
   const [students, setStudents] = useState<EditStudent[]>(initialStudents);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
   // Uniform popup state
-  const [selectedStudent, setSelectedStudent] = useState<EditStudent | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<EditStudent | null>(
+    null,
+  );
   const [selectedIssues, setSelectedIssues] = useState<string[]>([]);
+
+  // Apply global scroll lock
+  useScrollLock(true);
+
+  // Load available attendance dates on mount
+  useEffect(() => {
+    if (!availableDates.length) return;
+
+    const options: AttendanceDateOption[] = availableDates
+      .sort()
+      .reverse()
+      .map((d) => ({
+        date: d,
+        label: formatDisplayDate(d, locale),
+      }));
+
+    setDateOptions(options);
+  }, [availableDates, locale]);
+
+  // Handle date selection
+  async function handleDateChange(newDate: string) {
+    if (newDate === selectedDate) {
+      setShowDateDropdown(false);
+      return;
+    }
+
+    try {
+      setLoadingDateChange(true);
+      setError(null);
+
+      // Fetch attendance data for the new date
+      const attendanceData = await apiRequest<AttendanceResponse[]>(
+        `/api/attendance?batchId=${batchId}&date=${newDate}`,
+      );
+
+      // Fetch student data to get all students
+      const studentData = await apiRequest<StudentResponse[]>(
+        `/api/students/batch/${batchId}`,
+      );
+
+      const attendanceMap = new Map(
+        attendanceData.map((r) => [r.studentId, r]),
+      );
+
+      const mapped: EditStudent[] = studentData
+        .filter((s) => s.isActive)
+        .map((s) => {
+          const att = attendanceMap.get(s.id);
+          return {
+            id: s.id,
+            name: s.fullName,
+            gender: s.gender,
+            status: att?.status ?? "ABSENT",
+            uniformIssues: att?.uniformIssues ?? [],
+            originalStatus: att?.status ?? "ABSENT",
+            originalUniformIssues: att?.uniformIssues ?? [],
+          };
+        });
+
+      setSelectedDate(newDate);
+      setStudents(mapped);
+      setShowDateDropdown(false);
+      setSearch(""); // Reset search when changing date
+    } catch (err) {
+      let message: string = t.attendancePage.editAttendanceFailed;
+      if (err instanceof ApiError) {
+        const data = err.data as { message?: string } | null;
+        message = data?.message ?? message;
+      }
+      setError(message);
+      showToast({
+        variant: "error",
+        title: t.attendancePage.editAttendanceFailed,
+        description: message,
+      });
+    } finally {
+      setLoadingDateChange(false);
+    }
+  }
 
   function updateStatus(id: number, status: AttendanceStatus) {
     setStudents((current) =>
@@ -137,7 +240,7 @@ export default function EditAttendanceModal({
         method: "PUT",
         body: JSON.stringify({
           batchId,
-          attendanceDate: date,
+          attendanceDate: selectedDate,
           students: students.map((s) => ({
             studentId: s.id,
             status: s.status,
@@ -149,7 +252,7 @@ export default function EditAttendanceModal({
       showToast({
         variant: "success",
         title: t.attendancePage.changesSavedSuccess,
-        description: formatDisplayDate(date, locale),
+        description: formatDisplayDate(selectedDate, locale),
       });
 
       onSaved();
@@ -181,7 +284,7 @@ export default function EditAttendanceModal({
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-[1px]"
+        className="fixed inset-0 z-90 bg-black/60 backdrop-blur-[1px]"
         onClick={submitting ? undefined : onClose}
         aria-hidden="true"
       />
@@ -191,11 +294,10 @@ export default function EditAttendanceModal({
         role="dialog"
         aria-modal="true"
         aria-label={t.attendancePage.editAttendanceTitle}
-        className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+        className="fixed inset-0 z-100 flex items-center justify-center p-4 overflow-y-auto"
       >
-        <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-2xl bg-surface shadow-2xl">
-
-          {/* Header */}
+        <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-2xl bg-surface shadow-2xl my-auto">
+          {/* Header with date picker */}
           <div className="flex shrink-0 items-start justify-between border-b border-border p-5">
             <div className="flex items-center gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
@@ -205,10 +307,45 @@ export default function EditAttendanceModal({
                 <h2 className="text-base font-bold text-text-primary">
                   {t.attendancePage.editAttendanceTitle}
                 </h2>
-                <div className="mt-0.5 flex items-center gap-1.5 text-xs text-text-muted">
-                  <CalendarDays size={12} />
-                  <span>{formatDisplayDate(date, locale)}</span>
-                </div>
+                {/* Date picker dropdown - only show if multiple dates available */}
+                {dateOptions.length > 1 ? (
+                  <div className="relative mt-1">
+                    <button
+                      onClick={() => setShowDateDropdown(!showDateDropdown)}
+                      disabled={loadingDateChange}
+                      className="flex items-center gap-1 text-xs text-text-muted hover:text-primary transition disabled:opacity-50"
+                    >
+                      <CalendarDays size={12} />
+                      <span>{formatDisplayDate(selectedDate, locale)}</span>
+                      <ChevronDown size={12} />
+                    </button>
+
+                    {/* Dropdown menu */}
+                    {showDateDropdown && (
+                      <div className="absolute top-full left-0 mt-2 w-64 bg-surface border border-border rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
+                        {dateOptions.map((option) => (
+                          <button
+                            key={option.date}
+                            onClick={() => void handleDateChange(option.date)}
+                            disabled={loadingDateChange}
+                            className={`w-full text-start px-4 py-2.5 text-sm border-b border-border last:border-b-0 hover:bg-primary-light/40 transition ${
+                              selectedDate === option.date
+                                ? "bg-primary-light text-primary font-semibold"
+                                : "text-text-primary"
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-0.5 flex items-center gap-1.5 text-xs text-text-muted">
+                    <CalendarDays size={12} />
+                    <span>{formatDisplayDate(selectedDate, locale)}</span>
+                  </div>
+                )}
               </div>
             </div>
             <button
@@ -263,27 +400,30 @@ export default function EditAttendanceModal({
           {/* Scrollable table body */}
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2">
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full min-w-[380px] text-start">
+              <table className="w-full table-fixed">
                 <thead className="sticky top-0 z-10 bg-[#F0FAF5]">
                   <tr className="text-xs font-bold">
-                    <th className="sticky start-0 z-10 w-[150px] min-w-[150px] border-e border-border bg-[#F0FAF5] px-3 py-3 text-start">
+                    <th className="sticky start-0 z-10 w-1/4 border-e border-border bg-[#F0FAF5] px-3 py-3 text-left">
                       {t.attendancePage.colName}
                     </th>
-                    <th className="w-[72px] min-w-[72px] px-2 py-3 text-center text-primary">
+                    <th className="w-1/4 px-2 py-3 text-center text-primary text-left">
                       {t.attendancePage.colPresent}
                     </th>
-                    <th className="w-[72px] min-w-[72px] px-2 py-3 text-center text-rose-600">
+                    <th className="w-1/4 px-2 py-3 text-center text-rose-600 text-left">
                       {t.attendancePage.colAbsent}
                     </th>
-                    <th className="min-w-[90px] px-2 py-3 text-center text-amber-700">
+                    <th className="w-1/4 px-2 py-3 text-center text-amber-700 text-left">
                       {t.attendancePage.colUniformIssue}
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredStudents.map((student) => (
-                    <tr key={student.id} className="border-t border-border hover:bg-surface-muted/30">
-                      <td className="sticky start-0 z-10 w-[150px] min-w-[150px] border-e border-border bg-surface px-3 py-3">
+                    <tr
+                      key={student.id}
+                      className="border-t border-border hover:bg-surface-muted/30"
+                    >
+                      <td className="sticky start-0 z-10 w-1/4 border-e border-border bg-surface px-3 py-3">
                         <p className="text-sm font-semibold leading-tight">
                           {student.name}
                         </p>
@@ -295,7 +435,7 @@ export default function EditAttendanceModal({
                         )}
                       </td>
 
-                      <td className="px-2 py-3 text-center">
+                      <td className="w-1/4 px-2 py-3 text-center">
                         <button
                           onClick={() => updateStatus(student.id, "PRESENT")}
                           aria-label={`${student.name} present`}
@@ -309,7 +449,7 @@ export default function EditAttendanceModal({
                         </button>
                       </td>
 
-                      <td className="px-2 py-3 text-center">
+                      <td className="w-1/4 px-2 py-3 text-center">
                         <button
                           onClick={() => updateStatus(student.id, "ABSENT")}
                           aria-label={`${student.name} absent`}
@@ -323,7 +463,7 @@ export default function EditAttendanceModal({
                         </button>
                       </td>
 
-                      <td className="px-2 py-3 text-center">
+                      <td className="w-1/4 px-2 py-3 text-center">
                         <button
                           disabled={student.status === "ABSENT"}
                           onClick={() => openUniformPopup(student)}
@@ -342,7 +482,10 @@ export default function EditAttendanceModal({
 
                   {filteredStudents.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="px-4 py-8 text-center text-sm text-text-muted">
+                      <td
+                        colSpan={4}
+                        className="px-4 py-8 text-center text-sm text-text-muted"
+                      >
                         {t.studentsPage.noStudentsFound}
                       </td>
                     </tr>
@@ -376,7 +519,7 @@ export default function EditAttendanceModal({
 
       {/* Uniform popup — above the main modal */}
       {selectedStudent && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-110 flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-2xl bg-surface p-5 shadow-2xl">
             <div className="flex items-start justify-between">
               <div>
