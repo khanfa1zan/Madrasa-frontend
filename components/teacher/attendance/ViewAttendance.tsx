@@ -13,7 +13,7 @@ import { useToast } from "@/providers/ToastProvider";
 import EditAttendanceModal, {
   type EditStudent,
 } from "@/components/teacher/attendance/EditAttendanceModal";
-
+// 
 type AttendanceStatus = "PRESENT" | "ABSENT";
 type Gender = "BOY" | "GIRL";
 
@@ -452,6 +452,7 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
           </div>
         </div>
       )}
+
 
       {/* Search — full width, no status dropdown */}
       <input
