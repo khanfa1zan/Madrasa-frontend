@@ -477,6 +477,7 @@ export const translations = {
       changesSavedSuccess: "حاضری کامیابی سے اپ ڈیٹ ہو گئی",
       editAttendanceFailed: "حاضری اپ ڈیٹ کرنے میں ناکام",
       editTodayAttendance: "آج کی حاضری میں ترمیم کریں",
+      selectEditDate: "ترمیم کے لیے تاریخ منتخب کریں",
     },
     feesPage: {
       title: "ماہانہ فیس",
@@ -1050,6 +1051,7 @@ export const translations = {
       changesSavedSuccess: "Attendance kamyabi se update ho gayi",
       editAttendanceFailed: "Attendance update karne mein fail ho gaya",
       editTodayAttendance: "Aaj ki attendance edit karein",
+      selectEditDate: "Edit karne ke liye date select karein",
     },
     feesPage: {
       title: "Monthly fees",
