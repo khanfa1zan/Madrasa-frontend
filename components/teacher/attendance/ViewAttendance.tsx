@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { UserCheck, Users, UserX } from "lucide-react";
+import { UserCheck, Users, UserX, Pencil, Calendar } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api/api-client";
 import {
   ListSkeleton,
@@ -9,14 +9,23 @@ import {
   TableSkeleton,
 } from "@/components/ui/Skeleton";
 import { useLanguage } from "@/providers/LanguageProvider";
+import { useToast } from "@/providers/ToastProvider";
 
 type AttendanceStatus = "PRESENT" | "ABSENT";
+type Gender = "BOY" | "GIRL";
+
+interface StudentResponse {
+  id: number;
+  fullName: string;
+  gender: Gender;
+  isActive: boolean;
+}
 
 interface AttendanceResponse {
   id: number;
   studentId: number;
   studentName: string;
-  gender: "BOY" | "GIRL";
+  gender: Gender;
   batchId: number;
   attendanceDate: string;
   status: AttendanceStatus;
@@ -29,20 +38,32 @@ interface AttendanceRecord {
   id: number;
   studentId: number;
   studentName: string;
+  gender: Gender;
   date: string;
   status: AttendanceStatus;
   uniformIssues: string[];
   markedVia: string;
 }
 
-interface StudentResponse {
+interface Student {
   id: number;
-  isActive: boolean;
+  name: string;
+  gender: Gender;
+  status: AttendanceStatus;
+  uniformIssues: string[];
+  alreadyMarked: boolean;
+  originalStatus: AttendanceStatus;
+  originalUniformIssues: string[];
 }
 
 interface ViewAttendanceProps {
   batchId: number;
 }
+
+const uniformOptions: Record<Gender, string[]> = {
+  BOY: ["KURTA", "PAJAMA", "IMAMA", "ID_CARD"],
+  GIRL: ["SCARF", "SHALWAR", "KAMIZ", "ID_CARD"],
+};
 
 type DateFilter = "TODAY" | "WEEK" | "MONTH" | "CUSTOM";
 
@@ -135,8 +156,10 @@ function getErrorMessage(error: unknown): string {
 
 export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   const { language, t } = useLanguage();
+  const { showToast } = useToast();
   const locale = language === "ur" ? "ur-PK" : "en-IN";
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
   const [totalBatchStudents, setTotalBatchStudents] = useState<number>(0);
   const [filter, setFilter] = useState<DateFilter>("TODAY");
   const [fromDate, setFromDate] = useState(() => getDateRange("TODAY").from);
@@ -149,7 +172,13 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
     getLocalDate().slice(0, 7),
   );
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [editingDate, setEditingDate] = useState<string | null>(null);
+  const [editStudents, setEditStudents] = useState<Student[]>([]);
+  const [selectedEditStudent, setSelectedEditStudent] = useState<Student | null>(null);
+  const [selectedEditIssues, setSelectedEditIssues] = useState<string[]>([]);
   const requestIdRef = useRef(0);
 
   const loadAttendance = useCallback(async () => {
@@ -196,6 +225,7 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
         id: item.id,
         studentId: item.studentId,
         studentName: item.studentName,
+        gender: item.gender,
         date: item.attendanceDate,
         status: item.status,
         uniformIssues: item.uniformIssues ?? [],
@@ -301,6 +331,162 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
     setFromDate(range.from);
     setToDate(range.to);
   };
+
+  // Edit attendance functions
+  async function startEditForDate(date: string) {
+    if (isSunday(date)) return;
+    
+    try {
+      setLoading(true);
+      setError(null);
+      
+      const [studentData, attendanceData] = await Promise.all([
+        apiRequest<StudentResponse[]>(`/api/students/batch/${batchId}`),
+        apiRequest<AttendanceResponse[]>(`/api/attendance?batchId=${batchId}&date=${date}`),
+      ]);
+      
+      const attendanceMap = new Map(
+        attendanceData.map((record) => [record.studentId, record]),
+      );
+      
+      const mappedStudents: Student[] = studentData
+        .filter((student) => student.isActive)
+        .map((student) => {
+          const attendance = attendanceMap.get(student.id);
+          return {
+            id: student.id,
+            name: student.fullName,
+            gender: student.gender,
+            status: attendance?.status ?? "ABSENT",
+            uniformIssues: attendance?.uniformIssues ?? [],
+            alreadyMarked: Boolean(attendance),
+            originalStatus: attendance?.status ?? "ABSENT",
+            originalUniformIssues: attendance?.uniformIssues ?? [],
+          };
+        });
+      
+      setEditStudents(mappedStudents);
+      setEditingDate(date);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+  
+  function cancelEdit() {
+    setEditingDate(null);
+    setEditStudents([]);
+    setSelectedEditStudent(null);
+    setSelectedEditIssues([]);
+  }
+  
+  function updateEditStudentStatus(id: number, status: AttendanceStatus) {
+    setEditStudents((current) =>
+      current.map((student) =>
+        student.id === id
+          ? {
+              ...student,
+              status,
+              uniformIssues: status === "ABSENT" ? [] : student.uniformIssues,
+            }
+          : student,
+      ),
+    );
+  }
+  
+  function openEditUniformPopup(student: Student) {
+    setSelectedEditStudent(student);
+    setSelectedEditIssues(student.uniformIssues);
+  }
+  
+  function toggleEditUniformItem(item: string) {
+    setSelectedEditIssues((current) =>
+      current.includes(item)
+        ? current.filter((issue) => issue !== item)
+        : [...current, item],
+    );
+  }
+  
+  function saveEditUniformIssues() {
+    if (!selectedEditStudent) return;
+    
+    setEditStudents((current) =>
+      current.map((student) =>
+        student.id === selectedEditStudent.id
+          ? {
+              ...student,
+              status: "PRESENT",
+              uniformIssues: selectedEditIssues,
+            }
+          : student,
+      ),
+    );
+    
+    setSelectedEditStudent(null);
+    setSelectedEditIssues([]);
+  }
+  
+  async function saveEditedAttendance() {
+    if (!editingDate) return;
+    
+    const hasChanges = editStudents.some(
+      (student) =>
+        student.status !== student.originalStatus ||
+        JSON.stringify(student.uniformIssues.sort()) !==
+          JSON.stringify(student.originalUniformIssues.sort()),
+    );
+    
+    if (!hasChanges) {
+      cancelEdit();
+      return;
+    }
+    
+    try {
+      setSubmitting(true);
+      setError("");
+      setSuccess("");
+      
+      const studentsToUpdate = editStudents.map((student) => ({
+        studentId: student.id,
+        status: student.status,
+        uniformIssues: student.status === "PRESENT" ? student.uniformIssues : [],
+      }));
+      
+      await apiRequest<AttendanceResponse[]>("/api/attendance", {
+        method: "PUT",
+        body: JSON.stringify({
+          batchId,
+          attendanceDate: editingDate,
+          students: studentsToUpdate,
+        }),
+      });
+      
+      setSuccess(t.attendancePage.changesSavedSuccess);
+      setEditingDate(null);
+      setEditStudents([]);
+      
+      showToast({
+        variant: "success",
+        title: t.attendancePage.changesSavedSuccess,
+        description: `${t.attendancePage.editAttendanceTitle}: ${formatDate(editingDate, locale)}`,
+      });
+      
+      // Reload attendance records
+      loadAttendance();
+    } catch (err) {
+      const message = getErrorMessage(err);
+      setError(message);
+      
+      showToast({
+        variant: "error",
+        title: t.attendancePage.editAttendanceFailed,
+        description: message,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <section className="space-y-5">
@@ -511,17 +697,27 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
                   </p>
                 </div>
 
-                <span
-                  className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
-                    record.status === "PRESENT"
-                      ? "bg-green-100 text-green-700"
-                      : "bg-red-100 text-red-700"
-                  }`}
-                >
-                  {record.status === "PRESENT"
-                    ? t.common.present
-                    : t.common.absent}
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => startEditForDate(record.date)}
+                    disabled={isSunday(record.date)}
+                    className="rounded-lg border border-border bg-surface-muted px-3 py-1.5 text-xs font-medium text-text-muted hover:bg-surface-muted/80 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Pencil size={12} className="mr-1 inline" />
+                    {t.common.edit}
+                  </button>
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-medium ${
+                      record.status === "PRESENT"
+                        ? "bg-green-100 text-green-700"
+                        : "bg-red-100 text-red-700"
+                    }`}
+                  >
+                    {record.status === "PRESENT"
+                      ? t.common.present
+                      : t.common.absent}
+                  </span>
+                </div>
               </div>
             ))}
           </LoadingReveal>
@@ -570,6 +766,9 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
                         </th>
                       );
                     })}
+                    <th className="border-b border-border px-2 py-3 text-center text-xs font-semibold">
+                      {t.common.edit}
+                    </th>
                   </tr>
                 </thead>
 
@@ -609,6 +808,16 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
                           </td>
                         );
                       })}
+                      <td className="border-b border-border px-2 py-3 text-center">
+                        {dates.some(d => student.attendance.has(d) && !isSunday(d)) && (
+                          <button
+                            onClick={() => startEditForDate(dates.find(d => student.attendance.has(d))!)}
+                            className="rounded-lg border border-border bg-surface-muted px-2 py-1 text-xs font-medium text-text-muted hover:bg-surface-muted/80"
+                          >
+                            <Pencil size={12} className="inline" />
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -630,6 +839,192 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
               </span>
             </div>
           </div>
+        </LoadingReveal>
+      )}
+
+      {/* Edit Attendance Mode */}
+      {editingDate && (
+        <LoadingReveal>
+          <div className="space-y-4 rounded-2xl border border-primary bg-surface p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Pencil size={18} className="text-primary" />
+                <h3 className="text-lg font-semibold text-text">
+                  {t.attendancePage.editAttendanceTitle}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-text-muted">
+                <Calendar size={16} />
+                {formatDate(editingDate, locale)}
+              </div>
+            </div>
+
+            {error && (
+              <p className="rounded-xl bg-red-50 p-3 text-sm text-red-600">
+                {error}
+              </p>
+            )}
+
+            {success && (
+              <p className="rounded-xl bg-green-50 p-3 text-sm text-green-700">
+                {success}
+              </p>
+            )}
+
+            <div className="overflow-x-auto rounded-xl border border-border">
+              <table className="w-full min-w-[390px] text-start">
+                <thead className="bg-[#F0FAF5]">
+                  <tr className="text-xs font-bold">
+                    <th className="sticky start-0 z-10 w-[145px] min-w-[145px] border-e border-border bg-[#F0FAF5] px-3 py-3">
+                      {t.attendancePage.colName}
+                    </th>
+                    <th className="w-[72px] min-w-[72px] px-2 py-3 text-center text-primary">
+                      {t.attendancePage.colPresent}
+                    </th>
+                    <th className="w-[72px] min-w-[72px] px-2 py-3 text-center text-rose-600">
+                      {t.attendancePage.colAbsent}
+                    </th>
+                    <th className="min-w-[100px] px-2 py-3 text-center text-amber-700">
+                      {t.attendancePage.colUniformIssue}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {editStudents.map((student) => (
+                    <tr key={student.id} className="border-t border-border">
+                      <td className="sticky start-0 z-10 w-[145px] min-w-[145px] border-e border-border bg-surface px-3 py-3">
+                        <p className="text-sm font-bold">{student.name}</p>
+                        {student.uniformIssues.length > 0 && (
+                          <p className="mt-1 text-[10px] font-semibold text-amber-700">
+                            {t.attendancePage.missingPrefix}{" "}
+                            {student.uniformIssues.join(", ")}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-2 py-3 text-center">
+                        <button
+                          onClick={() => updateEditStudentStatus(student.id, "PRESENT")}
+                          className={`size-9 rounded-xl border-2 text-lg font-bold ${
+                            student.status === "PRESENT"
+                              ? "border-primary bg-primary text-white"
+                              : "border-slate-200 bg-white"
+                          }`}
+                        >
+                          {student.status === "PRESENT" ? "✓" : ""}
+                        </button>
+                      </td>
+                      <td className="px-2 py-3 text-center">
+                        <button
+                          onClick={() => updateEditStudentStatus(student.id, "ABSENT")}
+                          className={`size-9 rounded-xl border-2 text-lg font-bold ${
+                            student.status === "ABSENT"
+                              ? "border-rose-600 bg-rose-600 text-white"
+                              : "border-slate-200 bg-white"
+                          }`}
+                        >
+                          {student.status === "ABSENT" ? "×" : ""}
+                        </button>
+                      </td>
+                      <td className="px-2 py-3 text-center">
+                        <button
+                          disabled={student.status === "ABSENT"}
+                          onClick={() => openEditUniformPopup(student)}
+                          className={`size-9 rounded-xl border-2 text-lg ${
+                            student.uniformIssues.length > 0
+                              ? "border-amber-500 bg-amber-500 text-white"
+                              : "border-slate-200 bg-white"
+                          } disabled:cursor-not-allowed disabled:opacity-50`}
+                        >
+                          {student.uniformIssues.length > 0 ? "✓" : "+"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={cancelEdit}
+                disabled={submitting}
+                className="flex-1 rounded-xl border border-border bg-surface px-4 py-3 text-base font-semibold text-text-muted disabled:opacity-50"
+              >
+                {t.attendancePage.cancelEdit}
+              </button>
+              <button
+                onClick={saveEditedAttendance}
+                disabled={submitting}
+                className="flex-1 rounded-xl bg-primary px-4 py-3 text-base font-bold text-white disabled:opacity-50"
+              >
+                {submitting
+                  ? t.attendancePage.savingChanges
+                  : t.attendancePage.saveChanges}
+              </button>
+            </div>
+          </div>
+
+          {/* Edit Uniform Modal */}
+          {selectedEditStudent && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+              <div className="w-full max-w-md rounded-2xl bg-surface p-5 shadow-xl">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h2 className="text-lg font-bold">
+                      {t.attendancePage.uniformModalTitle}
+                    </h2>
+                    <p className="mt-1 text-sm text-text-secondary">
+                      {selectedEditStudent.name}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setSelectedEditStudent(null)}
+                    className="text-xl text-text-muted"
+                  >
+                    ×
+                  </button>
+                </div>
+                <p className="mb-3 mt-5 text-sm font-semibold">
+                  {t.attendancePage.selectMissingUniform}
+                </p>
+                <div className="space-y-3">
+                  {uniformOptions[selectedEditStudent.gender].map((item) => (
+                    <label
+                      key={item}
+                      className="flex cursor-pointer items-center gap-3 rounded-xl border border-border p-3"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedEditIssues.includes(item)}
+                        onChange={() => toggleEditUniformItem(item)}
+                        className="size-4 accent-[#0F5A3E]"
+                      />
+                      <span className="text-sm font-medium">
+                        {item.replace("_", " ")}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <div className="mt-6 flex gap-3">
+                  <button
+                    onClick={() => {
+                      setSelectedEditStudent(null);
+                      setSelectedEditIssues([]);
+                    }}
+                    className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold"
+                  >
+                    {t.common.cancel}
+                  </button>
+                  <button
+                    onClick={saveEditUniformIssues}
+                    className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-white"
+                  >
+                    {t.common.save}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </LoadingReveal>
       )}
     </section>

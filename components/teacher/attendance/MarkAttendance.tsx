@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Users } from "lucide-react";
+import { CalendarDays, Users, Pencil, X, Check } from "lucide-react";
 import { apiRequest, ApiError } from "@/lib/api/api-client";
 import LoadingButton from "@/components/ui/LoadingButton";
 import {
@@ -42,6 +42,8 @@ interface Student {
   status: AttendanceStatus;
   uniformIssues: string[];
   alreadyMarked: boolean;
+  originalStatus: AttendanceStatus;
+  originalUniformIssues: string[];
 }
 
 interface MarkAttendanceProps {
@@ -52,12 +54,12 @@ interface MarkAttendanceProps {
 }
 
 const uniformOptions: Record<Gender, string[]> = {
-  BOY: ["KURTA", "PJAMA", "IMAMA", "ID_CARD"],
+  BOY: ["KURTA", "PAJAMA", "IMAMA", "ID_CARD"],
   GIRL: ["SCARF", "SHALWAR", "KAMIZ", "ID_CARD"],
 };
 
-function getLocalDate() {
-  const today = new Date();
+function getLocalDate(date?: Date) {
+  const today = date ?? new Date();
 
   const year = today.getFullYear();
   const month = String(today.getMonth() + 1).padStart(2, "0");
@@ -81,6 +83,8 @@ export default function MarkAttendance({
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editingDate, setEditingDate] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -96,18 +100,18 @@ export default function MarkAttendance({
   const today = getLocalDate();
   const holiday = isSunday(today);
 
-  const loadAttendance = useCallback(async () => {
+  const loadAttendance = useCallback(async (date?: string) => {
     try {
       setLoading(true);
       setError("");
       setSuccess("");
 
-      const today = getLocalDate();
+      const targetDate = date ?? getLocalDate();
 
       const [studentData, attendanceData] = await Promise.all([
         apiRequest<StudentResponse[]>(`/api/students/batch/${batchId}`),
         apiRequest<AttendanceResponse[]>(
-          `/api/attendance?batchId=${batchId}&date=${today}`,
+          `/api/attendance?batchId=${batchId}&date=${targetDate}`,
         ),
       ]);
 
@@ -127,16 +131,20 @@ export default function MarkAttendance({
             status: attendance?.status ?? null,
             uniformIssues: attendance?.uniformIssues ?? [],
             alreadyMarked: Boolean(attendance),
+            originalStatus: attendance?.status ?? null,
+            originalUniformIssues: attendance?.uniformIssues ?? [],
           };
         });
 
       setStudents(mappedStudents);
 
-      const date = new Date();
+      const dateObj = targetDate === getLocalDate()
+        ? new Date()
+        : new Date(`${targetDate}T00:00:00`);
       const locale = language === "ur" ? "ur-PK" : "en-GB";
 
       setFormattedDate(
-        date.toLocaleDateString(locale, {
+        dateObj.toLocaleDateString(locale, {
           day: "numeric",
           month: "long",
           year: "numeric",
@@ -144,7 +152,7 @@ export default function MarkAttendance({
       );
 
       setFormattedDay(
-        date.toLocaleDateString(language === "ur" ? "ur-PK" : "en-US", {
+        dateObj.toLocaleDateString(language === "ur" ? "ur-PK" : "en-US", {
           weekday: "long",
         }),
       );
@@ -159,12 +167,29 @@ export default function MarkAttendance({
     loadAttendance();
   }, [loadAttendance]);
 
+  function startEdit() {
+    setEditing(true);
+    setEditingDate(today);
+  }
+
+  function startEditForDate(date: string) {
+    setEditing(true);
+    setEditingDate(date);
+    loadAttendance(date);
+  }
+
+  function cancelEdit() {
+    setEditing(false);
+    setEditingDate(null);
+    loadAttendance(today);
+  }
+
   function updateStatus(id: number, status: AttendanceStatus) {
-    if (holiday) return;
+    if (holiday && !editing) return;
 
     setStudents((current) =>
       current.map((student) =>
-        student.id === id && !student.alreadyMarked
+        student.id === id && (!student.alreadyMarked || editing)
           ? {
               ...student,
               status,
@@ -177,7 +202,7 @@ export default function MarkAttendance({
 
   // Uniform issue can now be selected directly.
   function openUniformPopup(student: Student) {
-    if (student.alreadyMarked || holiday) return;
+    if ((student.alreadyMarked || holiday) && !editing) return;
 
     setSelectedStudent(student);
     setSelectedIssues(student.uniformIssues);
@@ -197,7 +222,7 @@ export default function MarkAttendance({
 
     setStudents((current) =>
       current.map((student) =>
-        student.id === selectedStudent.id && !student.alreadyMarked
+        student.id === selectedStudent.id
           ? {
               ...student,
               status: "PRESENT",
@@ -280,6 +305,8 @@ export default function MarkAttendance({
             status: saved.status,
             uniformIssues: saved.uniformIssues ?? [],
             alreadyMarked: true,
+            originalStatus: saved.status,
+            originalUniformIssues: saved.uniformIssues ?? [],
           };
         }),
       );
@@ -303,6 +330,81 @@ export default function MarkAttendance({
       showToast({
         variant: "error",
         title: t.attendancePage.attendanceSubmitFailedTitle,
+        description: message,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function saveEditedAttendance() {
+    if (!editingDate) return;
+
+    const hasChanges = students.some(
+      (student) =>
+        student.status !== student.originalStatus ||
+        JSON.stringify(student.uniformIssues.sort()) !==
+          JSON.stringify(student.originalUniformIssues.sort()),
+    );
+
+    if (!hasChanges) {
+      setEditing(false);
+      setEditingDate(null);
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      setError("");
+      setSuccess("");
+
+      const studentsToUpdate = students.map((student) => ({
+        studentId: student.id,
+        status: student.status as "PRESENT" | "ABSENT",
+        uniformIssues:
+          student.status === "PRESENT" ? student.uniformIssues : [],
+      }));
+
+      await apiRequest<AttendanceResponse[]>("/api/attendance", {
+        method: "PUT",
+        body: JSON.stringify({
+          batchId,
+          attendanceDate: editingDate,
+          students: studentsToUpdate,
+        }),
+      });
+
+      setStudents((current) =>
+        current.map((student) => ({
+          ...student,
+          alreadyMarked: true,
+          originalStatus: student.status,
+          originalUniformIssues: student.uniformIssues,
+        })),
+      );
+
+      setSuccess(t.attendancePage.changesSavedSuccess);
+      setEditing(false);
+      setEditingDate(null);
+      
+      showToast({
+        variant: "success",
+        title: t.attendancePage.changesSavedSuccess,
+        description: `${t.attendancePage.editAttendanceTitle}: ${formattedDate}`,
+      });
+    } catch (err) {
+      let message: string = t.attendancePage.editAttendanceFailed;
+
+      if (err instanceof ApiError) {
+        const data = err.data as { message?: string } | null;
+        message = data?.message ?? t.attendancePage.editAttendanceFailed;
+      }
+
+      setError(message);
+
+      showToast({
+        variant: "error",
+        title: t.attendancePage.editAttendanceFailed,
         description: message,
       });
     } finally {
@@ -346,7 +448,7 @@ export default function MarkAttendance({
       <div className="rounded-2xl border border-border bg-surface p-6 text-center">
         <p className="text-sm text-red-600">{error}</p>
           <button
-            onClick={loadAttendance}
+            onClick={() => void loadAttendance()}
             className="mt-4 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-white"
           >
             {t.common.retry}
@@ -495,7 +597,7 @@ export default function MarkAttendance({
 
                   <td className="px-2 py-4 text-center">
                     <button
-                      disabled={holiday || student.alreadyMarked}
+                      disabled={holiday || (!editing && student.alreadyMarked)}
                       onClick={() => updateStatus(student.id, "PRESENT")}
                       aria-label={`Mark ${student.name} present`}
                       className={`size-9 rounded-xl border-2 text-lg font-bold ${
@@ -510,7 +612,7 @@ export default function MarkAttendance({
 
                   <td className="px-2 py-4 text-center">
                     <button
-                      disabled={holiday || student.alreadyMarked}
+                      disabled={holiday || (!editing && student.alreadyMarked)}
                       onClick={() => updateStatus(student.id, "ABSENT")}
                       aria-label={`Mark ${student.name} absent`}
                       className={`size-9 rounded-xl border-2 text-lg font-bold ${
@@ -525,7 +627,7 @@ export default function MarkAttendance({
 
                   <td className="px-2 py-4 text-center">
                     <button
-                      disabled={holiday || student.alreadyMarked}
+                      disabled={holiday || student.status === "ABSENT" || (!editing && student.alreadyMarked)}
                       onClick={() => openUniformPopup(student)}
                       aria-label={`Select uniform issues for ${student.name}`}
                       className={`size-9 rounded-xl border-2 text-lg ${
@@ -551,18 +653,46 @@ export default function MarkAttendance({
 
         <LoadingButton
           type="button"
-          onClick={submitAttendance}
+          onClick={editing ? saveEditedAttendance : submitAttendance}
           isLoading={submitting}
-          loadingText={t.common.submitting}
-          disabled={holiday || pendingCount === 0}
+          loadingText={editing ? t.attendancePage.savingChanges : t.common.submitting}
+          disabled={holiday || (!editing && pendingCount === 0) || (editing && submitting)}
           className="w-full rounded-2xl bg-primary px-4 py-5 text-base font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {holiday
-            ? t.attendancePage.sundayUnavailableButton
-            : pendingCount === 0
-              ? `✓ ${t.attendancePage.attendanceAlreadySubmitted}`
-              : `✓ ${t.attendancePage.submitBatchAttendance}`}
+          {editing
+            ? t.attendancePage.saveChanges
+            : holiday
+              ? t.attendancePage.sundayUnavailableButton
+              : pendingCount === 0
+                ? `✓ ${t.attendancePage.attendanceAlreadySubmitted}`
+                : `✓ ${t.attendancePage.submitBatchAttendance}`}
         </LoadingButton>
+
+        {/* Edit Attendance Button - Show after submission */}
+        {!editing && students.length > 0 && students.some(s => s.alreadyMarked) && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={startEdit}
+              className="flex-1 flex items-center justify-center gap-2 rounded-2xl border border-primary bg-primary-light px-4 py-4 text-base font-bold text-primary transition hover:opacity-90"
+            >
+              <Pencil size={18} />
+              {t.attendancePage.editTodayAttendance}
+            </button>
+          </div>
+        )}
+
+        {/* Cancel Edit Button */}
+        {editing && (
+          <button
+            type="button"
+            onClick={cancelEdit}
+            disabled={submitting}
+            className="w-full rounded-2xl border border-border bg-surface px-4 py-4 text-base font-semibold text-text-muted transition hover:bg-surface-muted disabled:opacity-50"
+          >
+            {t.attendancePage.cancelEdit}
+          </button>
+        )}
 
         {selectedStudent && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">

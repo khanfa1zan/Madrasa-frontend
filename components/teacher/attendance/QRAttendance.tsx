@@ -6,12 +6,15 @@ import {
   Html5QrcodeCameraScanConfig,
   Html5QrcodeSupportedFormats,
 } from "html5-qrcode";
-import { AlertCircle, Check, SwitchCamera } from "lucide-react";
+import { AlertCircle, Check, SwitchCamera, Pencil, RefreshCw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
+import { useLanguage } from "@/providers/LanguageProvider";
+import { useToast } from "@/providers/ToastProvider";
 
 interface QRAttendanceProps {
   batchId: number;
+  onEditAttendance?: () => void;
 }
 
 interface AttendanceResponse {
@@ -114,6 +117,8 @@ type CameraTarget =
   | { mode: "device"; deviceId: string };
 
 export default function QRAttendance({ batchId }: QRAttendanceProps) {
+  const { t } = useLanguage();
+  const { showToast } = useToast();
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const processingRef = useRef(false);
   const lastScannedRef = useRef<string>("");
@@ -488,6 +493,33 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
           />
         )}
         <p className="text-xs font-medium text-text-muted">{scanStatus}</p>
+      </div>
+
+      {/* Edit Attendance Option */}
+      <div className="rounded-xl border border-primary/20 bg-primary-light/30 p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-semibold text-text">
+              {t.attendancePage.editAttendance}
+            </p>
+            <p className="mt-1 text-xs text-text-muted">
+              {t.attendancePage.editAttendanceDesc}
+            </p>
+          </div>
+          <button
+            onClick={() => {
+              showToast({
+                variant: "info",
+                title: t.attendancePage.editAttendanceTitle,
+                description: "Switch to Mark or View tab to edit attendance",
+              });
+            }}
+            className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          >
+            <Pencil size={16} />
+            {t.common.edit}
+          </button>
+        </div>
       </div>
     </div>
   );
