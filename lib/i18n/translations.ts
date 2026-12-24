@@ -246,6 +246,8 @@ export const translations = {
       failedToLoadAssignedBatches: "آپ کے تفویض کردہ بیچز لوڈ نہیں ہو سکے۔",
     },
     studentsPage: {
+      studentsPageTitle: "تمام طلبہ",
+      studentsHeadingSuffix: "طلبہ",
       title: "تمام طلبہ",
       superAdminSubtitle: "تمام بیچز کے طلبہ دیکھیں اور ان کا انتظام کریں۔",
       teacherSubtitle:
@@ -859,6 +861,7 @@ export const translations = {
       failedToLoadAssignedBatches: "Aapke assigned batches load nahi ho sake.",
     },
     studentsPage: {
+      studentsHeadingSuffix: "Talaba",
       title: "Saare talaba",
       superAdminSubtitle: "Sabhi batches ke talaba dekhein aur manage karein.",
       teacherSubtitle:
@@ -1092,8 +1095,8 @@ export const translations = {
       qrNoCamera: "Is device par koi camera nahi mila.",
       qrStartCameraError: "Camera start nahi ho saka.",
       markAttendanceCta: "Apni attendance mark karein",
-      editAttendance: "Attendance edit karein",
-      editAttendanceTitle: "Attendance edit karein",
+      editAttendance: "Attendance edit ",
+      editAttendanceTitle: "Attendance edit ",
       editAttendanceDesc: "Attendance ki details badlein",
       cancelEdit: "Edit cancel karein",
       saveChanges: "Changes save karein",

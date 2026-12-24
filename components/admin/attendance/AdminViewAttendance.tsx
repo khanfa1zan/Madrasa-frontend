@@ -51,6 +51,12 @@ interface StudentResponse {
 
 interface AdminViewAttendanceProps {
   batchId: number;
+  batchName?: string;
+}
+
+interface BatchDetailsResponse {
+  id: number;
+  batchName: string;
 }
 
 type DateFilter = "TODAY" | "WEEK" | "MONTH" | "CUSTOM";
@@ -118,10 +124,14 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Failed to load attendance records.";
 }
 
-export default function AdminViewAttendance({ batchId }: AdminViewAttendanceProps) {
+export default function AdminViewAttendance({
+  batchId,
+  batchName,
+}: AdminViewAttendanceProps) {
   const { language, t } = useLanguage();
   const { showToast } = useToast();
   const locale = language === "ur" ? "ur-PK" : "en-IN";
+  const [fetchedBatchName, setFetchedBatchName] = useState<string>("");
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [totalBatchStudents, setTotalBatchStudents] = useState<number>(0);
   const [filter, setFilter] = useState<DateFilter>("TODAY");
@@ -195,6 +205,29 @@ export default function AdminViewAttendance({ batchId }: AdminViewAttendanceProp
   useEffect(() => {
     void loadAttendance();
   }, [loadAttendance]);
+
+  useEffect(() => {
+    if (batchName || !batchId) return;
+    let active = true;
+    async function fetchBatchName() {
+      try {
+        const batch = await apiRequest<BatchDetailsResponse>(
+          `/api/batches/${batchId}`,
+        );
+        if (active && batch?.batchName) {
+          setFetchedBatchName(batch.batchName);
+        }
+      } catch {
+        // Ignore if unavailable.
+      }
+    }
+    void fetchBatchName();
+    return () => {
+      active = false;
+    };
+  }, [batchId, batchName]);
+
+  const resolvedBatchName = batchName || fetchedBatchName;
 
   async function openEditModal(date: string) {
     if (isSunday(date)) {
@@ -312,7 +345,9 @@ export default function AdminViewAttendance({ batchId }: AdminViewAttendanceProp
     <section className="space-y-5">
       <div>
         <h2 className="text-lg font-semibold text-text">{t.attendancePage.recordsTitle}</h2>
-        <p className="mt-1 text-sm text-text-muted">{t.common.batch} {batchId}</p>
+        {resolvedBatchName && (
+          <p className="mt-1 text-sm text-text-muted">{resolvedBatchName}</p>
+        )}
       </div>
 
       <div>

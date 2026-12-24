@@ -17,6 +17,12 @@ import {
 
 interface AdminQRAttendanceProps {
   batchId: number;
+  batchName?: string;
+}
+
+interface BatchDetailsResponse {
+  id: number;
+  batchName: string;
 }
 
 interface AttendanceResponse {
@@ -98,7 +104,11 @@ function findBackCameraIndex(devices: Array<{ id: string; label: string }>): num
 
 type CameraTarget = { mode: "auto-back" } | { mode: "device"; deviceId: string };
 
-export default function AdminQRAttendance({ batchId }: AdminQRAttendanceProps) {
+export default function AdminQRAttendance({
+  batchId,
+  batchName,
+}: AdminQRAttendanceProps) {
+  const [fetchedBatchName, setFetchedBatchName] = useState("");
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const processingRef = useRef(false);
   const lastScannedRef = useRef<string>("");
@@ -113,6 +123,20 @@ export default function AdminQRAttendance({ batchId }: AdminQRAttendanceProps) {
   const [notification, setNotification] = useState<NotificationData | null>(null);
   const [scanStatus, setScanStatus] = useState("Initializing camera...");
   const holiday = isSundayIsoDate(getLocalIsoDate());
+  const resolvedBatchName = batchName || fetchedBatchName;
+
+  useEffect(() => {
+    if (batchName || !batchId) return;
+    let active = true;
+    apiRequest<BatchDetailsResponse>(`/api/batches/${batchId}`)
+      .then((batch) => {
+        if (active && batch?.batchName) setFetchedBatchName(batch.batchName);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [batchId, batchName]);
 
   useEffect(() => {
     if (holiday) return;
@@ -265,7 +289,11 @@ export default function AdminQRAttendance({ batchId }: AdminQRAttendanceProps) {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-bold text-text">QR Attendance Scanner</h2>
-          <p className="mt-0.5 text-sm text-text-muted">Batch #{batchId} · Scan student QR code</p>
+          <p className="mt-0.5 text-sm text-text-muted">
+            {resolvedBatchName
+              ? `${resolvedBatchName} · Scan student QR code`
+              : "Scan student QR code"}
+          </p>
         </div>
         <div className="flex items-center gap-2 rounded-full bg-primary-light px-3 py-1.5">
           <span

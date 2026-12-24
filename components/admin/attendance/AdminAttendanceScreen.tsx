@@ -60,6 +60,9 @@ export default function AdminAttendanceScreen() {
     { label: t.attendancePage.tabQr, value: "QR" },
   ];
 
+  const selectedBatchName =
+    batches.find((batch) => batch.id === batchId)?.batchName ?? undefined;
+
   return (
     <section className="space-y-5">
       <div>
@@ -131,8 +134,12 @@ export default function AdminAttendanceScreen() {
           </div>
 
           {activeTab === "MARK" && <AdminMarkAttendance batchId={batchId} />}
-          {activeTab === "VIEW" && <AdminViewAttendance batchId={batchId} />}
-          {activeTab === "QR" && <AdminQRAttendance batchId={batchId} />}
+          {activeTab === "VIEW" && (
+            <AdminViewAttendance batchId={batchId} batchName={selectedBatchName} />
+          )}
+          {activeTab === "QR" && (
+            <AdminQRAttendance batchId={batchId} batchName={selectedBatchName} />
+          )}
         </>
       )}
     </section>

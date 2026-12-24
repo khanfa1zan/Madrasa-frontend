@@ -6,7 +6,7 @@ import {
   Html5QrcodeCameraScanConfig,
   Html5QrcodeSupportedFormats,
 } from "html5-qrcode";
-import { AlertCircle, Check, SwitchCamera, Pencil, RefreshCw } from "lucide-react";
+import { AlertCircle, Check, SwitchCamera, Pencil } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
 import {
@@ -19,7 +19,13 @@ import { useToast } from "@/providers/ToastProvider";
 
 interface QRAttendanceProps {
   batchId: number;
+  batchName?: string;
   onEditAttendance?: () => void;
+}
+
+interface BatchDetailsResponse {
+  id: number;
+  batchName: string;
 }
 
 interface AttendanceResponse {
@@ -121,9 +127,10 @@ type CameraTarget =
   | { mode: "auto-back" }
   | { mode: "device"; deviceId: string };
 
-export default function QRAttendance({ batchId }: QRAttendanceProps) {
+export default function QRAttendance({ batchId, batchName }: QRAttendanceProps) {
   const { t } = useLanguage();
   const { showToast } = useToast();
+  const [fetchedBatchName, setFetchedBatchName] = useState("");
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const processingRef = useRef(false);
   const lastScannedRef = useRef<string>("");
@@ -144,6 +151,20 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
   );
   const [scanStatus, setScanStatus] = useState("Initializing camera...");
   const holiday = isSundayIsoDate(getLocalIsoDate());
+  const resolvedBatchName = batchName || fetchedBatchName;
+
+  useEffect(() => {
+    if (batchName || !batchId) return;
+    let active = true;
+    apiRequest<BatchDetailsResponse>(`/api/batches/${batchId}`)
+      .then((batch) => {
+        if (active && batch?.batchName) setFetchedBatchName(batch.batchName);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [batchId, batchName]);
 
   // Initialize and manage scanner, defaulting to the rear/back camera.
   useEffect(() => {
@@ -378,7 +399,9 @@ export default function QRAttendance({ batchId }: QRAttendanceProps) {
         <div>
           <h2 className="text-lg font-bold text-text">QR Attendance Scanner</h2>
           <p className="mt-0.5 text-sm text-text-muted">
-            Batch #{batchId} · Scan student QR code
+            {resolvedBatchName
+              ? `${resolvedBatchName} · Scan student QR code`
+              : "Scan student QR code"}
           </p>
         </div>
 

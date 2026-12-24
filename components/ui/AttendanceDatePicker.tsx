@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useToast } from "@/providers/ToastProvider";
 
@@ -32,7 +32,16 @@ interface AttendanceDatePickerProps {
   highlightedDates?: Set<string>;
 }
 
+interface PopupCoords {
+  top: number;
+  left: number;
+  width: number;
+}
+
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const VIEWPORT_PADDING = 12;
+const DESKTOP_WIDTH = 284;
+const ESTIMATED_POPUP_HEIGHT = 336;
 
 export default function AttendanceDatePicker({
   value,
@@ -48,7 +57,10 @@ export default function AttendanceDatePicker({
 }: AttendanceDatePickerProps) {
   const { showToast } = useToast();
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popupRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
+  const [popupCoords, setPopupCoords] = useState<PopupCoords | null>(null);
 
   const initialMonth = useMemo(() => {
     const base = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : maxDate;
@@ -58,10 +70,45 @@ export default function AttendanceDatePicker({
 
   const [viewMonth, setViewMonth] = useState(initialMonth);
 
+  const updatePopupPosition = useCallback(() => {
+    if (!triggerRef.current || typeof window === "undefined") return;
+
+    const rect = triggerRef.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(DESKTOP_WIDTH, vw - VIEWPORT_PADDING * 2);
+
+    const isRtl =
+      document.documentElement.dir === "rtl" ||
+      getComputedStyle(triggerRef.current).direction === "rtl";
+
+    const alignRight =
+      (align === "end" && !isRtl) || (align === "start" && isRtl);
+
+    let left = alignRight ? rect.right - width : rect.left;
+    const maxLeft = Math.max(VIEWPORT_PADDING, vw - width - VIEWPORT_PADDING);
+    left = Math.min(Math.max(left, VIEWPORT_PADDING), maxLeft);
+
+    const spaceBelow = vh - rect.bottom - VIEWPORT_PADDING;
+    const spaceAbove = rect.top - VIEWPORT_PADDING;
+    const popupHeight = popupRef.current?.offsetHeight ?? ESTIMATED_POPUP_HEIGHT;
+
+    let top = rect.bottom + 8;
+    if (spaceBelow < popupHeight && spaceAbove > spaceBelow) {
+      top = Math.max(VIEWPORT_PADDING, rect.top - popupHeight - 8);
+    } else if (top + popupHeight > vh - VIEWPORT_PADDING) {
+      top = Math.max(VIEWPORT_PADDING, vh - popupHeight - VIEWPORT_PADDING);
+    }
+
+    setPopupCoords({ top, left, width });
+  }, [align]);
+
   useEffect(() => {
     if (!open) return;
 
-    function handleOutsideClick(event: MouseEvent) {
+    updatePopupPosition();
+
+    function handleOutsideClick(event: MouseEvent | TouchEvent) {
       if (
         containerRef.current &&
         !containerRef.current.contains(event.target as Node)
@@ -70,14 +117,24 @@ export default function AttendanceDatePicker({
       }
     }
 
+    window.addEventListener("resize", updatePopupPosition);
+    window.addEventListener("scroll", updatePopupPosition, true);
     document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, [open]);
+    document.addEventListener("touchstart", handleOutsideClick);
+
+    return () => {
+      window.removeEventListener("resize", updatePopupPosition);
+      window.removeEventListener("scroll", updatePopupPosition, true);
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("touchstart", handleOutsideClick);
+    };
+  }, [open, updatePopupPosition]);
 
   function toggleOpen() {
     if (disabled) return;
     if (!open) {
       setViewMonth(initialMonth);
+      updatePopupPosition();
     }
     setOpen((prev) => !prev);
   }
@@ -151,6 +208,7 @@ export default function AttendanceDatePicker({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={toggleOpen}
         disabled={disabled}
@@ -162,13 +220,17 @@ export default function AttendanceDatePicker({
         <CalendarDays size={16} className="shrink-0 text-primary" />
       </button>
 
-      {open && (
+      {open && popupCoords && (
         <div
+          ref={popupRef}
           role="dialog"
           aria-label={ariaLabel}
-          className={`absolute top-full z-50 mt-2 w-[284px] rounded-2xl border border-border bg-surface p-3 shadow-xl ${
-            align === "end" ? "end-0" : "start-0"
-          }`}
+          style={{
+            top: `${popupCoords.top}px`,
+            left: `${popupCoords.left}px`,
+            width: `${popupCoords.width}px`,
+          }}
+          className="fixed z-[120] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-border bg-surface p-3 shadow-xl"
         >
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <button

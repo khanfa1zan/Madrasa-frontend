@@ -466,13 +466,16 @@ export default function SuperAdminStudentsScreen() {
     );
   });
 
+  const selectedBatch = batches.find((batch) => batch.id === selectedBatchId);
+
   return (
     <section className="space-y-5 fix pb-24">
       <div>
-        <h1 className="text-2xl font-semibold">{t.studentsPage.title}</h1>
-        <p className="mt-1 text-sm text-text-muted">
-          {t.studentsPage.superAdminSubtitle}
-        </p>
+        <h1 className="text-2xl font-semibold">
+          {selectedBatch
+            ? `${selectedBatch.batchName} ${t.studentsPage.studentsHeadingSuffix}`
+            : t.studentsPage.title}
+        </h1>
       </div>
 
       {/* Batch selector */}
@@ -523,9 +526,8 @@ export default function SuperAdminStudentsScreen() {
           <LoadingReveal>
             <StudentList
               displayMode="superAdmin"
-              batchName={
-                batches.find((batch) => batch.id === selectedBatchId)?.batchName
-              }
+              batchName={selectedBatch?.batchName}
+              totalCount={students.length}
               students={filteredStudents}
               search={search}
               onSearchChange={setSearch}

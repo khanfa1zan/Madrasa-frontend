@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Eye, Pencil, QrCode, Search, Trash2, Users } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
 import type { Student } from "@/components/teacher/students/StudentScreen";
 import StudentDetailsModal from "@/components/superAdmin/students/StudentDetailsModal";
 import DeleteStudentModal from "@/components/teacher/students/DeleteStudentModal";
@@ -26,6 +25,7 @@ interface StudentListProps {
   onDeleteStudent: (studentId: number) => Promise<void>;
   displayMode?: "teacher" | "superAdmin";
   batchName?: string;
+  totalCount?: number;
 }
 
 export default function StudentList({
@@ -37,8 +37,10 @@ export default function StudentList({
   onDeleteStudent,
   displayMode = "teacher",
   batchName,
+  totalCount,
 }: StudentListProps) {
   const { t } = useLanguage();
+  const resolvedTotalCount = totalCount ?? students.length;
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [qrStudent, setQrStudent] = useState<Student | null>(null);
   const [detailsStudent, setDetailsStudent] = useState<Student | null>(null);
@@ -68,56 +70,25 @@ export default function StudentList({
 
   return (
     <div className="space-y-4">
-      {/* Batch Overview */}
-      <div className="rounded-xl bg-surface p-4 shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
-              <Users size={22} />
-            </div>
-
-            <div className="min-w-0">
-              <h2 className="text-base font-semibold">
-                {t.studentsPage.selectedBatch}
-              </h2>
-              <p className="mt-1 text-xs text-text-muted">
-                {students.length} {t.common.students}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsAddModalOpen(true)}
-            className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white transition hover:bg-primary-dark"
-          >
-            {t.studentsPage.addStudent}
-          </button>
+      {/* Compact total count + Add Student toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 shadow-2xs">
+          <Users size={16} className="shrink-0 text-primary" />
+          <span className="text-xs font-medium text-text-muted">
+            {t.studentsPage.studentsFound}:
+          </span>
+          <span className="text-sm font-bold tabular-nums text-primary">
+            {resolvedTotalCount}
+          </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <div className="rounded-lg bg-surface-muted p-3">
-            <p className="text-xs text-text-muted">
-              {t.studentsPage.studentsFound}
-            </p>
-            <p className="mt-1 text-lg font-semibold text-primary">
-              {students.length}
-            </p>
-          </div>
-
-          <div className="rounded-lg bg-surface-muted p-3">
-            <p className="text-xs text-text-muted">{t.studentsPage.gender}</p>
-            <p className="mt-1 text-sm font-semibold">
-              {students.filter((student) => student.gender === "BOY").length}{" "}
-              {t.common.boys}
-              {" · "}
-              {
-                students.filter((student) => student.gender === "GIRL").length
-              }{" "}
-              {t.common.girls}
-            </p>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => setIsAddModalOpen(true)}
+          className="shrink-0 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-primary-dark"
+        >
+          {t.studentsPage.addStudent}
+        </button>
       </div>
 
       {/* Search */}
@@ -162,11 +133,6 @@ export default function StudentList({
                   <th className="px-3 py-3">{t.studentsPage.colStudentName}</th>
                   <th className="px-3 py-3">{t.studentsPage.colAddress}</th>
                   <th className="px-3 py-3">{t.studentsPage.colPhone}</th>
-                  {isSuperAdmin && (
-                    <th className="px-3 py-3 text-center">
-                      {t.studentsPage.colQrCode}
-                    </th>
-                  )}
                   <th className="px-4 py-3 text-center">
                     {t.studentsPage.colAction}
                   </th>
@@ -229,33 +195,6 @@ export default function StudentList({
                       {student.parentWhatsApp}
                     </td>
 
-                    {isSuperAdmin && (
-                      <td
-                        className="px-3 py-3 text-center"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        {student.qrToken ? (
-                          <button
-                            type="button"
-                            onClick={() => setQrStudent(student)}
-                            title={t.studentsPage.viewQrTitle}
-                            aria-label={`${t.studentsPage.viewQrTitle}: ${student.fullName}`}
-                            className="inline-flex items-center justify-center rounded-lg border border-border bg-white p-1.5 shadow-xs transition hover:border-primary"
-                          >
-                            <QRCodeSVG
-                              value={student.qrToken}
-                              size={56}
-                              level="M"
-                            />
-                          </button>
-                        ) : (
-                          <span className="text-xs text-text-muted">
-                            {t.studentsPage.qrUnavailable}
-                          </span>
-                        )}
-                      </td>
-                    )}
-
                     <td
                       className="px-4 py-4"
                       onClick={(event) => event.stopPropagation()}
@@ -271,17 +210,15 @@ export default function StudentList({
                           <Eye size={14} />
                         </button>
 
-                        {!isSuperAdmin && (
-                          <button
-                            type="button"
-                            onClick={() => setQrStudent(student)}
-                            title={t.studentsPage.viewQrTitle}
-                            aria-label={`${t.studentsPage.viewQrTitle}: ${student.fullName}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-primary transition hover:bg-primary-light"
-                          >
-                            <QrCode size={14} />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => setQrStudent(student)}
+                          title={t.studentsPage.viewQrTitle}
+                          aria-label={`${t.studentsPage.viewQrTitle}: ${student.fullName}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-primary transition hover:bg-primary-light"
+                        >
+                          <QrCode size={14} />
+                        </button>
 
                         <button
                           type="button"

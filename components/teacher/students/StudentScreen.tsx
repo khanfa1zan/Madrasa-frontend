@@ -573,6 +573,7 @@ export default function StudentScreen() {
           <LoadingReveal>
             <StudentList
               displayMode="teacher"
+              totalCount={students.length}
               students={filteredStudents}
               search={search}
               onSearchChange={setSearch}

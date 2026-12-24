@@ -53,6 +53,12 @@ interface AttendanceRecord {
 
 interface ViewAttendanceProps {
   batchId: number;
+  batchName?: string;
+}
+
+interface BatchDetailsResponse {
+  id: number;
+  batchName: string;
 }
 
 type DateFilter = "TODAY" | "WEEK" | "MONTH" | "CUSTOM";
@@ -126,10 +132,15 @@ function getErrorMessage(error: unknown): string {
     : "Failed to load attendance records.";
 }
 
-export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
+export default function ViewAttendance({
+  batchId,
+  batchName,
+}: ViewAttendanceProps) {
   const { language, t } = useLanguage();
   const { showToast } = useToast();
   const locale = language === "ur" ? "ur-PK" : "en-IN";
+
+  const [fetchedBatchName, setFetchedBatchName] = useState<string>("");
 
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [totalBatchStudents, setTotalBatchStudents] = useState<number>(0);
@@ -211,6 +222,33 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   useEffect(() => {
     void loadAttendance();
   }, [loadAttendance]);
+
+  useEffect(() => {
+    if (batchName || !batchId) return;
+
+    let active = true;
+
+    async function fetchBatchName() {
+      try {
+        const batch = await apiRequest<BatchDetailsResponse>(
+          `/api/batches/${batchId}`,
+        );
+        if (active && batch?.batchName) {
+          setFetchedBatchName(batch.batchName);
+        }
+      } catch {
+        // Keep silent if batch name cannot be fetched separately.
+      }
+    }
+
+    void fetchBatchName();
+
+    return () => {
+      active = false;
+    };
+  }, [batchId, batchName]);
+
+  const resolvedBatchName = batchName || fetchedBatchName;
 
   // Load students for a specific date and open the edit modal
   async function openEditModal(date: string) {
@@ -340,9 +378,9 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
         <h2 className="text-lg font-semibold text-text">
           {t.attendancePage.recordsTitle}
         </h2>
-        <p className="mt-1 text-sm text-text-muted">
-          {t.common.batch} {batchId}
-        </p>
+        {resolvedBatchName && (
+          <p className="mt-1 text-sm text-text-muted">{resolvedBatchName}</p>
+        )}
       </div>
 
       {/* Month Picker */}
@@ -372,11 +410,10 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
           <button
             key={value}
             onClick={() => handleFilterChange(value)}
-            className={`rounded-lg px-2 py-3 text-xs font-medium transition sm:text-sm ${
-              filter === value
-                ? "bg-primary text-white shadow-sm"
-                : "bg-surface-muted text-text-muted"
-            }`}
+            className={`rounded-lg px-2 py-3 text-xs font-medium transition sm:text-sm ${filter === value
+              ? "bg-primary text-white shadow-sm"
+              : "bg-surface-muted text-text-muted"
+              }`}
           >
             {label}
           </button>
@@ -546,11 +583,10 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
                     </p>
                   </div>
                   <span
-                    className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
-                      record.status === "PRESENT"
-                        ? "bg-green-100 text-green-700"
-                        : "bg-red-100 text-red-700"
-                    }`}
+                    className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${record.status === "PRESENT"
+                      ? "bg-green-100 text-green-700"
+                      : "bg-red-100 text-red-700"
+                      }`}
                   >
                     {record.status === "PRESENT"
                       ? t.common.present

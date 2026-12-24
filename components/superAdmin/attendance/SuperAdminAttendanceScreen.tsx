@@ -76,6 +76,11 @@ export default function SuperAdminAttendanceScreen() {
     }
   }, [batches, batchIdFromUrl, loadingBatches, pathname, router, selectedBatchId]);
 
+  const selectedBatch = useMemo(
+    () => batches.find((batch) => batch.id === selectedBatchId) ?? null,
+    [batches, selectedBatchId],
+  );
+
   function handleBatchChange(id: number) {
     router.replace(`${pathname}?batchId=${id}`);
   }
@@ -160,9 +165,19 @@ export default function SuperAdminAttendanceScreen() {
 
             {activeTab === "MARK" && <MarkAttendance batchId={selectedBatchId} />}
 
-            {activeTab === "VIEW" && <ViewAttendance batchId={selectedBatchId} />}
+            {activeTab === "VIEW" && (
+              <ViewAttendance
+                batchId={selectedBatchId}
+                batchName={selectedBatch?.batchName}
+              />
+            )}
 
-            {activeTab === "QR" && <QRAttendance batchId={selectedBatchId} />}
+            {activeTab === "QR" && (
+              <QRAttendance
+                batchId={selectedBatchId}
+                batchName={selectedBatch?.batchName}
+              />
+            )}
 
             {activeTab === "TEACHER" && (
               <TeacherAttendanceReport batchId={selectedBatchId} />
