@@ -37,6 +37,11 @@ interface StudentDetailsModalProps {
   onClose: () => void;
 }
 
+interface BatchDetailsResponse {
+  id: number;
+  batchName: string;
+}
+
 const INITIAL_DOC_STATE: DocumentState = {
   status: "loading",
   url: null,
@@ -69,6 +74,24 @@ export default function StudentDetailsModal({
     url: string;
   } | null>(null);
   const [enlargedPhoto, setEnlargedPhoto] = useState<string | null>(null);
+  const [fetchedBatchName, setFetchedBatchName] = useState<string>("");
+
+  useEffect(() => {
+    if (!student || batchName || !student.batchId) return;
+
+    let active = true;
+    apiRequest<BatchDetailsResponse>(`/api/batches/${student.batchId}`)
+      .then((batch) => {
+        if (active && batch?.batchName) {
+          setFetchedBatchName(batch.batchName);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [student, batchName]);
 
   useEffect(() => {
     if (!student) return;
@@ -142,10 +165,7 @@ export default function StudentDetailsModal({
 
   const isGirl = student.gender === "GIRL";
   const resolvedBatch =
-    batchName ||
-    (student.batchId
-      ? `${t.studentsPage.batchHashPrefix}${student.batchId}`
-      : t.common.notAvailable);
+    batchName || fetchedBatchName || t.common.notAvailable;
 
   const admissionDateFormatted = student.createdAt
     ? formatDate(student.createdAt, language)
@@ -299,11 +319,10 @@ export default function StudentDetailsModal({
                     {student.fullName}
                   </h3>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      isGirl
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${isGirl
                         ? "bg-pink-100 text-pink-700"
                         : "bg-sky-100 text-sky-700"
-                    }`}
+                      }`}
                   >
                     {isGirl ? t.common.girl : t.common.boy}
                   </span>
@@ -316,6 +335,7 @@ export default function StudentDetailsModal({
                 </div>
               </div>
             </div>
+
 
             {/* Profile Details Grid */}
             <div>

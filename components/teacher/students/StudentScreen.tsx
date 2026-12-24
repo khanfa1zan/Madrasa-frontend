@@ -573,6 +573,9 @@ export default function StudentScreen() {
           <LoadingReveal>
             <StudentList
               displayMode="teacher"
+              batchName={
+                batches.find((batch) => batch.id === selectedBatchId)?.batchName
+              }
               totalCount={students.length}
               students={filteredStudents}
               search={search}

@@ -126,7 +126,7 @@ export default function TeacherScreen() {
                   </p>
                 </div>
 
-                <div className="mt-3 flex items-center justify-end border-t border-border pt-2.5">
+                <div className="mt-3 flex items-center justify-start border-t border-border pt-2.5">
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-primary">
                     <span>{t.teacherHome.open}</span>
                     <ArrowRight
