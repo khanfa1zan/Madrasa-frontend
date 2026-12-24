@@ -1,10 +1,11 @@
-
 "use client";
 
 import { useState } from "react";
 import LoadingButton from "@/components/ui/LoadingButton";
 import { useAppDispatch } from "@/lib/store/hooks";
 import { changePassword } from "@/lib/store/features/auth/authThunks";
+import { useLanguage } from "@/providers/LanguageProvider";
+import { useToast } from "@/providers/ToastProvider";
 
 interface ChangePasswordModalProps {
   onClose: () => void;
@@ -15,6 +16,8 @@ export default function ChangePasswordModal({
   onClose,
   onChanged,
 }: ChangePasswordModalProps) {
+  const { t } = useLanguage();
+  const { showToast } = useToast();
   const dispatch = useAppDispatch();
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -29,17 +32,17 @@ export default function ChangePasswordModal({
     setError("");
 
     if (newPassword.length < 8 || newPassword.length > 72) {
-      setError("New password must be between 8 and 72 characters.");
+      setError(t.profilePage.passwordLengthRangeError);
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError("New password and confirm password do not match.");
+      setError(t.profilePage.passwordsDoNotMatch);
       return;
     }
 
     if (currentPassword === newPassword) {
-      setError("New password must be different from current password.");
+      setError(t.profilePage.passwordMustDiffer);
       return;
     }
 
@@ -54,62 +57,81 @@ export default function ChangePasswordModal({
         }),
       ).unwrap();
 
+      showToast({
+        variant: "success",
+        title: t.profilePage.passwordChangedSuccess,
+        description: t.profilePage.passwordChangedToastDesc,
+      });
+
       onChanged();
     } catch (err) {
-      setError(
-        typeof err === "string" ? err : "Unable to change password.",
-      );
+      const message =
+        typeof err === "string" ? err : t.profilePage.passwordChangeFailed;
+      setError(message);
+      showToast({
+        variant: "error",
+        title: t.profilePage.passwordChangeFailed,
+        description: message,
+      });
     } finally {
       setIsSaving(false);
     }
   };
 
   const inputClass =
-    "w-full rounded-lg border border-border bg-background px-3 py-2.5 pr-16 text-sm outline-none focus:border-[#0F5A3E]";
+    "w-full rounded-lg border border-border bg-background px-3 py-2.5 pe-16 text-sm outline-none focus:border-[#0F5A3E]";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-xl">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">Change Password</h2>
+          <h2 className="text-lg font-bold">
+            {t.profilePage.changePasswordTitle}
+          </h2>
 
           <button
             type="button"
             onClick={onClose}
             disabled={isSaving}
             className="text-xl text-text-muted disabled:opacity-50"
-            aria-label="Close"
+            aria-label={t.common.close}
           >
             &times;
           </button>
         </div>
 
         <p className="mt-2 text-sm text-text-secondary">
-          Enter your current password and choose a new password.
+          {t.profilePage.changePasswordDesc}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {[
             {
-              label: "Current Password",
+              key: "current",
+              label: t.profilePage.currentPasswordLabel,
+              placeholder: t.profilePage.currentPasswordPlaceholder,
               value: currentPassword,
               setter: setCurrentPassword,
               autoComplete: "current-password",
             },
             {
-              label: "New Password",
+              key: "new",
+              label: t.profilePage.newPasswordLabel,
+              placeholder: t.profilePage.newPasswordPlaceholder,
               value: newPassword,
               setter: setNewPassword,
               autoComplete: "new-password",
             },
             {
-              label: "Confirm New Password",
+              key: "confirm",
+              label: t.profilePage.confirmPasswordLabel,
+              placeholder: t.profilePage.confirmPasswordPlaceholder,
               value: confirmPassword,
               setter: setConfirmPassword,
               autoComplete: "new-password",
             },
           ].map((field) => (
-            <div key={field.label}>
+            <div key={field.key}>
               <label className="mb-1 block text-sm font-medium">
                 {field.label}
               </label>
@@ -119,6 +141,7 @@ export default function ChangePasswordModal({
                   type={showPasswords ? "text" : "password"}
                   value={field.value}
                   onChange={(e) => field.setter(e.target.value)}
+                  placeholder={field.placeholder}
                   autoComplete={field.autoComplete}
                   required
                   className={inputClass}
@@ -127,16 +150,23 @@ export default function ChangePasswordModal({
                 <button
                   type="button"
                   onClick={() => setShowPasswords((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-[#0F5A3E]"
+                  aria-label={
+                    showPasswords
+                      ? t.profilePage.hidePassword
+                      : t.profilePage.showPassword
+                  }
+                  className="end-3 absolute top-1/2 -translate-y-1/2 text-xs font-medium text-[#0F5A3E]"
                 >
-                  {showPasswords ? "Hide" : "Show"}
+                  {showPasswords
+                    ? t.profilePage.hidePassword
+                    : t.profilePage.showPassword}
                 </button>
               </div>
             </div>
           ))}
 
           <p className="text-xs text-text-secondary">
-            New password must contain between 8 and 72 characters.
+            {t.profilePage.passwordRuleHint}
           </p>
 
           {error && (
@@ -152,16 +182,16 @@ export default function ChangePasswordModal({
               disabled={isSaving}
               className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold disabled:opacity-50"
             >
-              Cancel
+              {t.common.cancel}
             </button>
 
             <LoadingButton
               type="submit"
               isLoading={isSaving}
-              loadingText="Changing..."
+              loadingText={t.profilePage.changingPassword}
               className="flex-1 rounded-xl bg-[#0F5A3E] py-3 text-sm font-semibold text-white disabled:opacity-60"
             >
-              Change Password
+              {t.profilePage.changePasswordTitle}
             </LoadingButton>
           </div>
         </form>

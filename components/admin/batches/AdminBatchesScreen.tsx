@@ -12,6 +12,16 @@ interface Batch {
   startTime: string;
   endTime: string;
   active: boolean;
+  createdAt?: string | null;
+}
+
+function compareBatchesLatestFirst(a: Batch, b: Batch): number {
+  const aTime = a.createdAt ? Date.parse(a.createdAt) : NaN;
+  const bTime = b.createdAt ? Date.parse(b.createdAt) : NaN;
+  if (Number.isFinite(aTime) && Number.isFinite(bTime) && bTime !== aTime) {
+    return bTime - aTime;
+  }
+  return b.id - a.id;
 }
 
 function formatTime(time: string): string {
@@ -33,7 +43,7 @@ export default function AdminBatchesScreen() {
     async function fetchBatches() {
       try {
         const response = await apiRequest<Batch[]>("/api/batches/active");
-        setBatches(response);
+        setBatches([...response].sort(compareBatchesLatestFirst));
       } catch (err) {
         if (err instanceof ApiError) {
           setError(`Failed to load batches (${err.status}).`);

@@ -1,14 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { UserCheck, Users, UserX } from "lucide-react";
+import { Pencil, UserCheck, Users, UserX } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api/api-client";
+import AttendanceDatePicker, {
+  SUNDAY_HOLIDAY_MESSAGE,
+} from "@/components/ui/AttendanceDatePicker";
 import {
   ListSkeleton,
   LoadingReveal,
   TableSkeleton,
 } from "@/components/ui/Skeleton";
 import { useLanguage } from "@/providers/LanguageProvider";
+import { useToast } from "@/providers/ToastProvider";
+import EditAttendanceModal, {
+  type EditStudent,
+} from "@/components/teacher/attendance/EditAttendanceModal";
 
 type AttendanceStatus = "PRESENT" | "ABSENT";
 
@@ -37,6 +44,8 @@ interface AttendanceRecord {
 
 interface StudentResponse {
   id: number;
+  fullName: string;
+  gender: "BOY" | "GIRL";
   isActive: boolean;
 }
 
@@ -111,6 +120,7 @@ function getErrorMessage(error: unknown): string {
 
 export default function AdminViewAttendance({ batchId }: AdminViewAttendanceProps) {
   const { language, t } = useLanguage();
+  const { showToast } = useToast();
   const locale = language === "ur" ? "ur-PK" : "en-IN";
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [totalBatchStudents, setTotalBatchStudents] = useState<number>(0);
@@ -123,6 +133,10 @@ export default function AdminViewAttendance({ batchId }: AdminViewAttendanceProp
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editDate, setEditDate] = useState<string>(getLocalDate());
+  const [editStudents, setEditStudents] = useState<EditStudent[]>([]);
+  const [loadingEdit, setLoadingEdit] = useState(false);
 
   const loadAttendance = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -182,6 +196,57 @@ export default function AdminViewAttendance({ batchId }: AdminViewAttendanceProp
     void loadAttendance();
   }, [loadAttendance]);
 
+  async function openEditModal(date: string) {
+    if (isSunday(date)) {
+      showToast({
+        variant: "error",
+        title: t.attendancePage.legendHoliday,
+        description: SUNDAY_HOLIDAY_MESSAGE,
+      });
+      return;
+    }
+
+    try {
+      setLoadingEdit(true);
+      const [studentData, attendanceData] = await Promise.all([
+        apiRequest<StudentResponse[]>(`/api/students/batch/${batchId}`),
+        apiRequest<AttendanceResponse[]>(
+          `/api/attendance?batchId=${batchId}&date=${date}`,
+        ),
+      ]);
+
+      const attendanceMap = new Map(attendanceData.map((r) => [r.studentId, r]));
+
+      const mapped: EditStudent[] = studentData
+        .filter((s) => s.isActive)
+        .map((s) => {
+          const att = attendanceMap.get(s.id);
+          return {
+            id: s.id,
+            name: s.fullName,
+            gender: s.gender,
+            status: att?.status ?? null,
+            uniformIssues: att?.uniformIssues ?? [],
+            originalStatus: att?.status ?? null,
+            originalUniformIssues: att?.uniformIssues ?? [],
+            hasExistingRecord: Boolean(att),
+          };
+        });
+
+      setEditDate(date);
+      setEditStudents(mapped);
+      setEditModalOpen(true);
+    } catch (err) {
+      showToast({
+        variant: "error",
+        title: t.attendancePage.editAttendanceFailed,
+        description: getErrorMessage(err),
+      });
+    } finally {
+      setLoadingEdit(false);
+    }
+  }
+
   const filteredRecords = useMemo(() => {
     return records.filter((record) => {
       const matchesSearch = record.studentName.toLowerCase().includes(search.toLowerCase());
@@ -222,6 +287,9 @@ export default function AdminViewAttendance({ batchId }: AdminViewAttendanceProp
 
   const totalPresent = records.filter((r) => r.status === "PRESENT").length;
   const totalAbsent = records.filter((r) => r.status === "ABSENT").length;
+
+  const todayIso = getLocalDate();
+  const hasEditableDates = dates.some((d) => !isSunday(d) && d <= todayIso);
 
   const handleFilterChange = (value: DateFilter) => {
     setFilter(value);
@@ -283,23 +351,23 @@ export default function AdminViewAttendance({ batchId }: AdminViewAttendanceProp
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-sm text-text-muted">{t.attendancePage.from}</label>
-            <input
-              type="date"
+            <AttendanceDatePicker
               value={fromDate}
-              max={toDate || getLocalDate()}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              maxDate={toDate || todayIso}
+              locale={locale}
+              ariaLabel={t.attendancePage.from}
+              onChange={(newDate) => setFromDate(newDate)}
             />
           </div>
           <div>
             <label className="mb-1 block text-sm text-text-muted">{t.attendancePage.to}</label>
-            <input
-              type="date"
+            <AttendanceDatePicker
               value={toDate}
-              min={fromDate}
-              max={getLocalDate()}
-              onChange={(e) => setToDate(e.target.value)}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              minDate={fromDate}
+              maxDate={todayIso}
+              locale={locale}
+              ariaLabel={t.attendancePage.to}
+              onChange={(newDate) => setToDate(newDate)}
             />
           </div>
         </div>
@@ -378,52 +446,130 @@ export default function AdminViewAttendance({ batchId }: AdminViewAttendanceProp
           </button>
         </div>
       ) : filter === "TODAY" ? (
-        filteredRecords.length === 0 ? (
+        <div className="space-y-3">
+          {!isSunday(fromDate) ? (
+            <button
+              type="button"
+              onClick={() => void openEditModal(fromDate)}
+              disabled={loadingEdit}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary-light/60 px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loadingEdit ? (
+                <span className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              ) : (
+                <Pencil size={15} />
+              )}
+              {filteredRecords.length > 0
+                ? t.attendancePage.editAttendance
+                : "Mark / Edit Attendance"}
+            </button>
+          ) : (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-800">
+              {SUNDAY_HOLIDAY_MESSAGE}
+            </div>
+          )}
+
+          {filteredRecords.length === 0 ? (
+            <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
+              {t.attendancePage.noAttendanceRecords}
+            </div>
+          ) : (
+            <LoadingReveal className="space-y-3">
+              {filteredRecords.map((record) => (
+                <div
+                  key={record.id}
+                  className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="font-medium text-text">{record.studentName}</p>
+                    <p className="mt-1 text-xs text-text-muted">{formatDate(record.date, locale)}</p>
+                    {record.uniformIssues.length > 0 && (
+                      <p className="mt-2 text-xs text-text-muted">
+                        {t.attendancePage.uniformIssuesPrefix} {record.uniformIssues.join(", ")}
+                      </p>
+                    )}
+                    <p className="mt-1 text-xs text-text-muted">
+                      {t.attendancePage.markedVia} {record.markedVia}
+                    </p>
+                  </div>
+                  <span
+                    className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
+                      record.status === "PRESENT" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+                    }`}
+                  >
+                    {record.status === "PRESENT" ? t.common.present : t.common.absent}
+                  </span>
+                </div>
+              ))}
+            </LoadingReveal>
+          )}
+        </div>
+      ) : matrixRows.length === 0 ? (
+        <div className="space-y-3">
+          {hasEditableDates && (
+            <button
+              type="button"
+              onClick={() => {
+                const targetDate = [...dates]
+                  .reverse()
+                  .find((d) => !isSunday(d) && d <= todayIso);
+                if (targetDate) void openEditModal(targetDate);
+              }}
+              disabled={loadingEdit}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary-light/60 px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loadingEdit ? (
+                <span className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              ) : (
+                <Pencil size={15} />
+              )}
+              Mark / Edit Attendance
+            </button>
+          )}
           <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
             {t.attendancePage.noAttendanceRecords}
           </div>
-        ) : (
-          <LoadingReveal className="space-y-3">
-            {filteredRecords.map((record) => (
-              <div
-                key={record.id}
-                className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div>
-                  <p className="font-medium text-text">{record.studentName}</p>
-                  <p className="mt-1 text-xs text-text-muted">{formatDate(record.date, locale)}</p>
-                  {record.uniformIssues.length > 0 && (
-                    <p className="mt-2 text-xs text-text-muted">
-                      {t.attendancePage.uniformIssuesPrefix} {record.uniformIssues.join(", ")}
-                    </p>
-                  )}
-                  <p className="mt-1 text-xs text-text-muted">
-                    {t.attendancePage.markedVia} {record.markedVia}
-                  </p>
-                </div>
-                <span
-                  className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
-                    record.status === "PRESENT" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
-                  }`}
-                >
-                  {record.status === "PRESENT" ? t.common.present : t.common.absent}
-                </span>
-              </div>
-            ))}
-          </LoadingReveal>
-        )
-      ) : matrixRows.length === 0 ? (
-        <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
-          {t.attendancePage.noAttendanceRecords}
         </div>
       ) : (
         <LoadingReveal>
           <div className="overflow-hidden rounded-xl border border-border bg-surface">
-            <div className="border-b border-border px-4 py-3">
-              <h3 className="text-sm font-semibold">{t.attendancePage.attendanceOverview}</h3>
-              <p className="mt-1 text-xs text-text-muted">
-                {formatDate(fromDate, locale)} – {formatDate(toDate, locale)}
-              </p>
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <div>
+                <h3 className="text-sm font-semibold">{t.attendancePage.attendanceOverview}</h3>
+                <p className="mt-1 text-xs text-text-muted">
+                  {formatDate(fromDate, locale)} – {formatDate(toDate, locale)}
+                </p>
+              </div>
+              {hasEditableDates && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const latestRecorded = [...dates]
+                      .reverse()
+                      .find(
+                        (d) =>
+                          !isSunday(d) &&
+                          d <= todayIso &&
+                          records.some((r) => r.date === d),
+                      );
+                    const latestValid =
+                      latestRecorded ??
+                      [...dates]
+                        .reverse()
+                        .find((d) => !isSunday(d) && d <= todayIso);
+                    if (latestValid) void openEditModal(latestValid);
+                  }}
+                  disabled={loadingEdit}
+                  className="flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary-light/60 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loadingEdit ? (
+                    <span className="size-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                  ) : (
+                    <Pencil size={13} />
+                  )}
+                  {t.attendancePage.editAttendance}
+                </button>
+              )}
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-max border-collapse text-sm">
@@ -480,6 +626,20 @@ export default function AdminViewAttendance({ batchId }: AdminViewAttendanceProp
             </div>
           </div>
         </LoadingReveal>
+      )}
+
+      {editModalOpen && (
+        <EditAttendanceModal
+          batchId={batchId}
+          date={editDate}
+          students={editStudents}
+          availableDates={dates}
+          onClose={() => setEditModalOpen(false)}
+          onSaved={() => {
+            setEditModalOpen(false);
+            void loadAttendance();
+          }}
+        />
       )}
     </section>
   );

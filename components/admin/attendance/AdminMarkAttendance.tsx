@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Users } from "lucide-react";
 import { apiRequest, ApiError } from "@/lib/api/api-client";
+import { SUNDAY_HOLIDAY_MESSAGE } from "@/components/ui/AttendanceDatePicker";
+import { speakAttendanceConfirmation } from "@/lib/speech/attendanceVoice";
 import LoadingButton from "@/components/ui/LoadingButton";
 import {
   CardSkeleton,
@@ -164,7 +166,15 @@ export default function AdminMarkAttendance({ batchId }: AdminMarkAttendanceProp
   }
 
   async function submitAttendance() {
-    if (holiday) { setError(t.attendancePage.sundayHolidayError); return; }
+    if (holiday) {
+      setError(SUNDAY_HOLIDAY_MESSAGE);
+      showToast({
+        variant: "error",
+        title: t.attendancePage.legendHoliday,
+        description: SUNDAY_HOLIDAY_MESSAGE,
+      });
+      return;
+    }
 
     const pendingStudents = students.filter((s) => !s.alreadyMarked);
     if (pendingStudents.length === 0) { setError(t.attendancePage.alreadySubmittedError); return; }
@@ -208,6 +218,7 @@ export default function AdminMarkAttendance({ batchId }: AdminMarkAttendanceProp
         title: t.attendancePage.attendanceSubmittedToastTitle,
         description: `${t.attendancePage.attendanceSubmittedToastDescPrefix} ${pendingStudents.length}`,
       });
+      speakAttendanceConfirmation("STUDENT");
     } catch (err) {
       let message: string = t.attendancePage.unableToSubmitAttendance;
       if (err instanceof ApiError) {

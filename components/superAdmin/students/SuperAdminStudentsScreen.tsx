@@ -334,7 +334,10 @@ export default function SuperAdminStudentsScreen() {
         previous.gender === data.gender &&
         previous.photo === data.photo &&
         previous.aadhaarFront === data.aadhaarFront &&
-        previous.aadhaarBack === data.aadhaarBack;
+        previous.aadhaarBack === data.aadhaarBack &&
+        previous.admissionDate === data.admissionDate &&
+        JSON.stringify(previous.feeRecords ?? []) ===
+          JSON.stringify(data.feeRecords ?? []);
 
       if (!sameRequest) {
         throw new Error(
@@ -353,6 +356,8 @@ export default function SuperAdminStudentsScreen() {
             parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
             batchId: selectedBatchId,
             gender: data.gender,
+            admissionDate: data.admissionDate,
+            feeRecords: data.feeRecords ?? [],
           }),
         },
       );

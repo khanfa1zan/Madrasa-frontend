@@ -20,7 +20,7 @@ interface UserProfile {
 }
 
 export default function AdminProfileScreen() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const dispatch = useAppDispatch();
   const { navigateWithTransition } = usePageTransition();
 
@@ -37,13 +37,17 @@ export default function AdminProfileScreen() {
         const response = await apiRequest<UserProfile>("/api/users/me");
         setProfile(response);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Unable to load profile.");
+        setError(
+          err instanceof Error
+            ? err.message
+            : t.profilePage.failedToLoadProfile,
+        );
       } finally {
         setIsLoadingProfile(false);
       }
     };
     loadProfile();
-  }, []);
+  }, [t.profilePage.failedToLoadProfile]);
 
   const handleSignOut = async () => {
     if (isSigningOut) return;
@@ -56,7 +60,7 @@ export default function AdminProfileScreen() {
     }
   };
 
-  const adminLabel = language === "ur" ? "ایڈمن" : "Admin";
+  const adminLabel = t.profilePage.adminRoleLabel;
   const idLabel = profile ? `MA-${String(profile.id).padStart(3, "0")}` : "—";
 
   return (
@@ -65,7 +69,9 @@ export default function AdminProfileScreen() {
       <div className="rounded-2xl bg-primary p-5 text-white shadow-lg">
         <div className="flex items-start gap-4">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/20 text-2xl font-bold">
-            {isLoadingProfile ? "?" : (profile?.fullName?.[0]?.toUpperCase() ?? "A")}
+            {isLoadingProfile
+              ? "?"
+              : (profile?.fullName?.[0]?.toUpperCase() ?? "A")}
           </div>
           <div className="min-w-0 flex-1">
             {isLoadingProfile ? (
@@ -95,21 +101,29 @@ export default function AdminProfileScreen() {
       {/* Personal information */}
       <div className="rounded-xl border border-border bg-surface shadow-sm">
         <div className="border-b border-border px-4 py-3">
-          <h3 className="text-sm font-bold">{t.profilePage.personalInformation}</h3>
+          <h3 className="text-sm font-bold">
+            {t.profilePage.personalInformation}
+          </h3>
         </div>
 
         <div className="divide-y divide-border">
           <div className="flex items-center justify-between gap-3 px-4 py-3">
-            <span className="text-xs text-text-muted">{t.profilePage.fullName}</span>
+            <span className="text-xs text-text-muted">
+              {t.profilePage.fullNameLabel}
+            </span>
             {isLoadingProfile ? (
               <Skeleton className="h-4 w-32" />
             ) : (
-              <span className="text-sm font-medium">{profile?.fullName ?? "—"}</span>
+              <span className="text-sm font-medium">
+                {profile?.fullName ?? "—"}
+              </span>
             )}
           </div>
 
           <div className="flex items-center justify-between gap-3 px-4 py-3">
-            <span className="text-xs text-text-muted">{t.profilePage.officialEmail}</span>
+            <span className="text-xs text-text-muted">
+              {t.profilePage.emailAddressLabel}
+            </span>
             {isLoadingProfile ? (
               <Skeleton className="h-4 w-40" />
             ) : (
@@ -121,7 +135,7 @@ export default function AdminProfileScreen() {
 
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <span className="text-xs text-text-muted">
-              {language === "ur" ? "کردار" : "Role"}
+              {t.profilePage.roleLabel}
             </span>
             <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
               {adminLabel}
@@ -133,9 +147,7 @@ export default function AdminProfileScreen() {
       {/* Settings */}
       <div className="rounded-xl border border-border bg-surface shadow-sm">
         <div className="border-b border-border px-4 py-3">
-          <h3 className="text-sm font-bold">
-            {language === "ur" ? "ترتیبات" : "Settings"}
-          </h3>
+          <h3 className="text-sm font-bold">{t.profilePage.settingsTitle}</h3>
         </div>
 
         <div className="divide-y divide-border">
@@ -143,29 +155,33 @@ export default function AdminProfileScreen() {
             type="button"
             onClick={() => setIsEditProfileOpen(true)}
             disabled={!profile}
-            className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-surface-muted disabled:opacity-50"
+            className="flex w-full items-center justify-between px-4 py-3 text-start transition hover:bg-surface-muted disabled:opacity-50"
           >
             <div>
-              <p className="text-sm font-medium">{t.profilePage.editProfileInfo}</p>
+              <p className="text-sm font-medium">
+                {t.profilePage.editProfileInfo}
+              </p>
               <p className="mt-0.5 text-xs text-text-muted">
-                {language === "ur" ? "نام اور ای میل تبدیل کریں" : "Update your name and email"}
+                {t.profilePage.editProfileSubtitle}
               </p>
             </div>
-            <span className="text-text-muted">›</span>
+            <span className="text-text-muted rtl:rotate-180">›</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsChangePasswordOpen(true)}
-            className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-surface-muted"
+            className="flex w-full items-center justify-between px-4 py-3 text-start transition hover:bg-surface-muted"
           >
             <div>
-              <p className="text-sm font-medium">{t.profilePage.changePassword}</p>
+              <p className="text-sm font-medium">
+                {t.profilePage.changePassword}
+              </p>
               <p className="mt-0.5 text-xs text-text-muted">
-                {language === "ur" ? "اپنا پاس ورڈ تبدیل کریں" : "Update your account password"}
+                {t.profilePage.changePasswordSubtitle}
               </p>
             </div>
-            <span className="text-text-muted">›</span>
+            <span className="text-text-muted rtl:rotate-180">›</span>
           </button>
 
           <div className="px-4 py-3">

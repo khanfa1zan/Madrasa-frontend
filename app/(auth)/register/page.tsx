@@ -3,17 +3,25 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { GoogleLogin } from "@react-oauth/google";
+import { Eye, EyeOff } from "lucide-react";
 import LoadingButton from "@/components/ui/LoadingButton";
 import { apiRequest } from "@/lib/api/api-client";
+import { useToast } from "@/providers/ToastProvider";
 
 type RegisterResponse = {
   message: string;
 };
 
+const REGISTRATION_SUCCESS_MESSAGE =
+  "Aapki registration request successfully submit ho gayi hai. Admin approval ka intezaar karein.";
+
 export default function RegisterPage() {
+  const { showToast } = useToast();
+
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -36,15 +44,17 @@ export default function RegisterPage() {
     setSuccess("");
 
     try {
-      const response = await apiRequest<RegisterResponse>(
-        "/api/auth/register/google",
-        {
-          method: "POST",
-          body: JSON.stringify({ idToken: credential }),
-        },
-      );
+      await apiRequest<RegisterResponse>("/api/auth/register/google", {
+        method: "POST",
+        body: JSON.stringify({ idToken: credential }),
+      });
 
-      setSuccess(response.message);
+      setSuccess(REGISTRATION_SUCCESS_MESSAGE);
+      showToast({
+        variant: "success",
+        title: "Registration Submitted",
+        description: REGISTRATION_SUCCESS_MESSAGE,
+      });
     } catch (err: unknown) {
       setError(
         getErrorMessage(err, "Google registration failed. Please try again."),
@@ -64,22 +74,25 @@ export default function RegisterPage() {
     setSuccess("");
 
     try {
-      const response = await apiRequest<RegisterResponse>(
-        "/api/auth/register",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            fullName: fullName.trim(),
-            email: email.trim(),
-            password,
-          }),
-        },
-      );
+      await apiRequest<RegisterResponse>("/api/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          password,
+        }),
+      });
 
-      setSuccess(response.message);
+      setSuccess(REGISTRATION_SUCCESS_MESSAGE);
+      showToast({
+        variant: "success",
+        title: "Registration Submitted",
+        description: REGISTRATION_SUCCESS_MESSAGE,
+      });
       setFullName("");
       setEmail("");
       setPassword("");
+      setShowPassword(false);
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Registration failed. Please try again."));
     } finally {
@@ -103,9 +116,6 @@ export default function RegisterPage() {
               Registration Submitted
             </h2>
             <p className="mt-2 text-sm text-green-700">{success}</p>
-            <p className="mt-2 text-sm text-gray-600">
-              Your account is awaiting Super Admin approval.
-            </p>
             <Link
               href="/login"
               className="mt-5 inline-block font-semibold text-[#0F5A3E] hover:underline"
@@ -195,17 +205,29 @@ export default function RegisterPage() {
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">
                   Password
                 </label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Create a password"
-                  minLength={8}
-                  maxLength={72}
-                  required
-                  disabled={isLoading}
-                  className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none transition focus:border-[#0F5A3E]"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Create a password"
+                    minLength={8}
+                    maxLength={72}
+                    required
+                    disabled={isLoading}
+                    className="w-full rounded-lg border border-gray-200 py-3 pe-11 ps-4 text-sm outline-none transition focus:border-[#0F5A3E]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    title={showPassword ? "Hide password" : "Show password"}
+                    disabled={isLoading}
+                    className="end-2.5 absolute top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-[#0F5A3E] disabled:opacity-50"
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
                 <p className="mt-1 text-xs text-gray-400">
                   Minimum 8 characters.
                 </p>

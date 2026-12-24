@@ -39,6 +39,16 @@ interface Batch {
   isActive: boolean;
   studentCount: number;
   teacher: BatchTeacher | null;
+  createdAt?: string | null;
+}
+
+function compareBatchesLatestFirst(a: Batch, b: Batch): number {
+  const aTime = a.createdAt ? Date.parse(a.createdAt) : NaN;
+  const bTime = b.createdAt ? Date.parse(b.createdAt) : NaN;
+  if (Number.isFinite(aTime) && Number.isFinite(bTime) && bTime !== aTime) {
+    return bTime - aTime;
+  }
+  return b.id - a.id;
 }
 
 function getTeacherInitials(fullName: string): string {
@@ -89,7 +99,9 @@ export default function SuperAdminBatchesScreen() {
       setError("");
 
       const result = await apiRequest<Batch[]>("/api/batches");
-      setBatches(result.filter((batch) => batch.isActive));
+      setBatches(
+        result.filter((batch) => batch.isActive).sort(compareBatchesLatestFirst),
+      );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : t.batchesPage.failedToLoadBatches,
@@ -343,23 +355,24 @@ export default function SuperAdminBatchesScreen() {
 
                   {/* Card Actions */}
                   <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-border/70 pt-3">
-                    <button
-                      type="button"
-                      onClick={() => void openEditModal(batch)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary-light/60"
+                    <Link
+                      href={`/super-admin/batches/${batch.id}`}
+                      className="inline-flex items-center gap-1 rounded-lg bg-primary-light/70 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary-light"
                     >
-                      <Pencil size={13} />
-                      {t.common.edit}
-                    </button>
+                      {t.batchesPage.manageBatch}
+                      <ArrowUpRight size={13} className="rtl:-scale-x-100" />
+                    </Link>
 
-                    <div className="flex items-center gap-2">
-                      <Link
-                        href={`/super-admin/batches/${batch.id}`}
-                        className="inline-flex items-center gap-1 rounded-lg bg-primary-light/70 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary-light"
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void openEditModal(batch)}
+                        aria-label={`${t.common.edit} ${batch.batchName}`}
+                        title={t.common.edit}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary transition hover:bg-primary-light/60"
                       >
-                        {t.batchesPage.manageBatch}
-                        <ArrowUpRight size={13} />
-                      </Link>
+                        <Pencil size={16} />
+                      </button>
 
                       <button
                         type="button"

@@ -5,6 +5,7 @@ import {
   ProfileSkeleton,
   TableSkeleton,
 } from "@/components/ui/Skeleton";
+import { useLanguage } from "@/providers/LanguageProvider";
 
 export interface Batch {
   id: number;
@@ -33,7 +34,7 @@ interface BatchAttendanceSectionProps {
   onSelectBatch: (batchId: number) => void;
 }
 
-function formatTime(time: string) {
+function formatTime(time: string, locale: string) {
   const [hours, minutes] = time.split(":");
   return new Date(
     2000,
@@ -41,20 +42,20 @@ function formatTime(time: string) {
     1,
     Number(hours),
     Number(minutes),
-  ).toLocaleTimeString("en-IN", {
+  ).toLocaleTimeString(locale, {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
   });
 }
 
-function getDateLabel(date: string) {
+function getDateLabel(date: string, locale: string) {
   const [year, month, day] = date.split("-").map(Number);
   const value = new Date(year, month - 1, day);
 
   return {
     day: day.toString().padStart(2, "0"),
-    weekday: value.toLocaleDateString("en-IN", { weekday: "short" }),
+    weekday: value.toLocaleDateString(locale, { weekday: "short" }),
   };
 }
 
@@ -69,6 +70,9 @@ export default function BatchAttendanceSection({
   onMonthChange,
   onSelectBatch,
 }: BatchAttendanceSectionProps) {
+  const { language, t } = useLanguage();
+  const locale = language === "ur" ? "ur-PK" : "en-IN";
+
   const now = new Date();
   const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
@@ -88,9 +92,9 @@ export default function BatchAttendanceSection({
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold">My Attendance</h2>
+          <h2 className="text-base font-bold">{t.profilePage.myAttendance}</h2>
           <p className="mt-1 text-xs text-text-muted">
-            View batch-wise attendance log
+            {t.profilePage.viewBatchWise}
           </p>
         </div>
 
@@ -98,6 +102,7 @@ export default function BatchAttendanceSection({
           type="month"
           value={month}
           onChange={(event) => onMonthChange(event.target.value)}
+          aria-label={t.attendancePage.selectMonth}
           className="w-[145px] rounded-lg border border-border bg-surface px-2 py-2 text-xs outline-none focus:border-primary"
         />
       </div>
@@ -106,7 +111,7 @@ export default function BatchAttendanceSection({
         <ProfileSkeleton />
       ) : batches.length === 0 ? (
         <p className="rounded-xl bg-surface p-5 text-center text-sm text-text-muted">
-          No assigned batches found.
+          {t.profilePage.noAssignedBatches}
         </p>
       ) : (
         <>
@@ -130,13 +135,14 @@ export default function BatchAttendanceSection({
 
                     {isSelected && (
                       <span className="text-xs font-semibold text-primary">
-                        Selected
+                        {t.profilePage.selected}
                       </span>
                     )}
                   </div>
 
-                  <p className="mt-2 w-fit text-xs text-text-muted">
-                    {formatTime(batch.startTime)} – {formatTime(batch.endTime)}
+                  <p dir="ltr" className="mt-2 w-fit text-xs text-text-muted">
+                    {formatTime(batch.startTime, locale)} –{" "}
+                    {formatTime(batch.endTime, locale)}
                   </p>
                 </button>
               );
@@ -146,7 +152,9 @@ export default function BatchAttendanceSection({
           <div className="rounded-xl border border-border bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold">Attendance Log</h3>
+                <h3 className="text-sm font-bold">
+                  {t.profilePage.attendanceLog}
+                </h3>
                 <p className="mt-1 text-xs text-text-muted">
                   {batches.find((batch) => batch.id === selectedBatchId)
                     ?.batchName ?? ""}
@@ -155,10 +163,10 @@ export default function BatchAttendanceSection({
 
               <div className="flex gap-3 text-xs">
                 <span className="font-medium text-green-700">
-                  Present: {presentDays}
+                  {t.profilePage.present}: {presentDays}
                 </span>
                 <span className="font-medium text-red-600">
-                  Absent: {absentDays}
+                  {t.profilePage.absent}: {absentDays}
                 </span>
               </div>
             </div>
@@ -171,13 +179,13 @@ export default function BatchAttendanceSection({
                   rows={2}
                   columns={5}
                   hasSearch={false}
-                  label="Loading..."
+                  label={t.common.loading}
                 />
               </div>
             ) : attendance.length === 0 ? (
               !error && (
                 <p className="py-6 text-center text-sm text-text-muted">
-                  No monthly attendance records found.
+                  {t.profilePage.noMonthlyAttendance}
                 </p>
               )
             ) : (
@@ -185,12 +193,12 @@ export default function BatchAttendanceSection({
                 <table className="w-full min-w-max border-collapse text-center">
                   <thead>
                     <tr>
-                      <th className="sticky left-0 z-10 border-b border-border bg-surface px-3 py-3 text-left text-xs font-semibold">
-                        Date
+                      <th className="sticky start-0 z-10 border-b border-border bg-surface px-3 py-3 text-start text-xs font-semibold">
+                        {t.profilePage.dateLabel}
                       </th>
 
                       {attendance.map((item) => {
-                        const date = getDateLabel(item.attendanceDate);
+                        const date = getDateLabel(item.attendanceDate, locale);
 
                         return (
                           <th
@@ -211,8 +219,8 @@ export default function BatchAttendanceSection({
 
                   <tbody>
                     <tr>
-                      <td className="sticky left-0 z-10 border-b border-border bg-surface px-3 py-4 text-left text-xs font-semibold">
-                        Status
+                      <td className="sticky start-0 z-10 border-b border-border bg-surface px-3 py-4 text-start text-xs font-semibold">
+                        {t.profilePage.statusLabel}
                       </td>
 
                       {attendance.map((item) => {
@@ -253,13 +261,16 @@ export default function BatchAttendanceSection({
 
             <div className="mt-4 flex flex-wrap gap-4 text-[11px] text-text-muted">
               <span>
-                <strong className="text-green-700">P</strong> Present
+                <strong className="text-green-700">P</strong>{" "}
+                {t.profilePage.present}
               </span>
               <span>
-                <strong className="text-red-600">A</strong> Absent
+                <strong className="text-red-600">A</strong>{" "}
+                {t.profilePage.absent}
               </span>
               <span>
-                <strong className="text-gray-600">H</strong> Holiday
+                <strong className="text-gray-600">H</strong>{" "}
+                {t.profilePage.holiday}
               </span>
             </div>
           </div>

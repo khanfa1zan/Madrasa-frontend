@@ -15,6 +15,7 @@ import { apiRequest } from "@/lib/api/api-client";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { useAppDispatch } from "@/lib/store/hooks";
 import { logoutUser } from "@/lib/store/features/auth/authThunks";
+import { useLanguage } from "@/providers/LanguageProvider";
 import { usePageTransition } from "@/providers/PageTransitionProvider";
 import ChangePasswordModal from "./ChangePasswordModal";
 
@@ -31,6 +32,7 @@ interface UserProfile {
 }
 
 export default function ProfileScreen() {
+  const { t } = useLanguage();
   const [month, setMonth] = useState(getCurrentMonth());
   const [batches, setBatches] = useState<Batch[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
@@ -57,7 +59,7 @@ export default function ProfileScreen() {
         setSelectedBatchId(activeBatches[0]?.id ?? null);
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : "Unable to load batches.",
+          err instanceof Error ? err.message : t.profilePage.failedToLoadBatches,
         );
       } finally {
         setIsLoadingBatches(false);
@@ -65,7 +67,7 @@ export default function ProfileScreen() {
     };
 
     loadBatches();
-  }, []);
+  }, [t.profilePage.failedToLoadBatches]);
 
   useEffect(() => {
     if (!selectedBatchId) {
@@ -88,7 +90,9 @@ export default function ProfileScreen() {
       } catch (err) {
         setAttendance([]);
         setError(
-          err instanceof Error ? err.message : "Unable to load attendance.",
+          err instanceof Error
+            ? err.message
+            : t.profilePage.failedToLoadAttendance,
         );
       } finally {
         setIsLoadingAttendance(false);
@@ -96,7 +100,7 @@ export default function ProfileScreen() {
     };
 
     loadAttendance();
-  }, [selectedBatchId, month]);
+  }, [selectedBatchId, month, t.profilePage.failedToLoadAttendance]);
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -105,7 +109,7 @@ export default function ProfileScreen() {
         setProfile(response);
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : "Unable to load profile.",
+          err instanceof Error ? err.message : t.profilePage.failedToLoadProfile,
         );
       } finally {
         setIsLoadingProfile(false);
@@ -113,7 +117,7 @@ export default function ProfileScreen() {
     };
 
     loadProfile();
-  }, []);
+  }, [t.profilePage.failedToLoadProfile]);
 
   const handleSignOut = async () => {
     if (isSigningOut) return;
@@ -131,13 +135,13 @@ export default function ProfileScreen() {
   };
 
   const handleChangePassword = () => {
-  setIsChangePasswordOpen(true);
-};
+    setIsChangePasswordOpen(true);
+  };
 
-const handlePasswordChanged = () => {
-  setIsChangePasswordOpen(false);
-  navigateWithTransition(APP_ROUTES.LOGIN, { method: "replace" });
-};
+  const handlePasswordChanged = () => {
+    setIsChangePasswordOpen(false);
+    navigateWithTransition(APP_ROUTES.LOGIN, { method: "replace" });
+  };
 
   const today = new Date();
   const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
@@ -158,9 +162,11 @@ const handlePasswordChanged = () => {
     <div className="space-y-6 pb-6">
       <ProfileIdentityCard
         teacherName={
-          isLoadingProfile ? "Loading..." : (profile?.fullName ?? "Teacher")
+          isLoadingProfile
+            ? t.common.loading
+            : (profile?.fullName ?? t.common.teacherRole)
         }
-        designation="Teacher"
+        designation={t.profilePage.designation}
         teacherId={
           profile ? `MT-${String(profile.id).padStart(3, "0")}` : "—"
         }
@@ -182,10 +188,10 @@ const handlePasswordChanged = () => {
       />
 
       <PersonalInformationCard
-        fullName={profile?.fullName ?? "Loading..."}
+        fullName={profile?.fullName ?? t.common.loading}
         phone="—"
-        email={profile?.email ?? "Loading..."}
-        address="Madrasa Management"
+        email={profile?.email ?? t.common.loading}
+        address={t.common.madrasaName}
       />
 
       <FacultySettings
@@ -203,11 +209,11 @@ const handlePasswordChanged = () => {
         />
       )}
       {isChangePasswordOpen && (
-  <ChangePasswordModal
-    onClose={() => setIsChangePasswordOpen(false)}
-    onChanged={handlePasswordChanged}
-  />
-)}
+        <ChangePasswordModal
+          onClose={() => setIsChangePasswordOpen(false)}
+          onChanged={handlePasswordChanged}
+        />
+      )}
     </div>
   );
 }

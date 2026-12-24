@@ -9,6 +9,11 @@ import {
 import { AlertCircle, Check, SwitchCamera } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "@/lib/api/api-client";
+import {
+  getLocalIsoDate,
+  isSundayIsoDate,
+  SUNDAY_HOLIDAY_MESSAGE,
+} from "@/components/ui/AttendanceDatePicker";
 
 interface AdminQRAttendanceProps {
   batchId: number;
@@ -107,8 +112,10 @@ export default function AdminQRAttendance({ batchId }: AdminQRAttendanceProps) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [notification, setNotification] = useState<NotificationData | null>(null);
   const [scanStatus, setScanStatus] = useState("Initializing camera...");
+  const holiday = isSundayIsoDate(getLocalIsoDate());
 
   useEffect(() => {
+    if (holiday) return;
     let scanner: Html5Qrcode | null = null;
     let cancelled = false;
 
@@ -230,7 +237,7 @@ export default function AdminQRAttendance({ batchId }: AdminQRAttendanceProps) {
       if (notificationTimeoutRef.current) clearTimeout(notificationTimeoutRef.current);
       if (cooldownTimeoutRef.current) clearTimeout(cooldownTimeoutRef.current);
     };
-  }, [batchId, cameraTarget]);
+  }, [batchId, cameraTarget, holiday]);
 
   async function switchCamera() {
     if (cameras.length <= 1) return;
@@ -272,81 +279,89 @@ export default function AdminQRAttendance({ batchId }: AdminQRAttendanceProps) {
         </div>
       </div>
 
-      <AnimatePresence mode="wait">
-        {notification && (
-          <motion.div
-            key={notification.type}
-            initial={{ opacity: 0, y: -20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.95 }}
-            transition={{ duration: 0.3 }}
-          >
-            {notification.type === "success" ? (
-              <div role="status" className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-3 shadow-sm">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
-                  <Check size={18} strokeWidth={2.5} />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-green-800">Attendance Marked</h3>
-                  <p className="text-xs text-green-700">{notification.studentName}</p>
-                </div>
-              </div>
-            ) : (
-              <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3 shadow-sm">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
-                  <AlertCircle size={17} />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-red-800">{notification.error?.title}</h3>
-                  <p className="mt-0.5 text-xs leading-relaxed text-red-700">{notification.error?.description}</p>
+      {holiday ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-800">
+          {SUNDAY_HOLIDAY_MESSAGE}
+        </div>
+      ) : (
+        <>
+          <AnimatePresence mode="wait">
+            {notification && (
+              <motion.div
+                key={notification.type}
+                initial={{ opacity: 0, y: -20, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                transition={{ duration: 0.3 }}
+              >
+                {notification.type === "success" ? (
+                  <div role="status" className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-3 shadow-sm">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
+                      <Check size={18} strokeWidth={2.5} />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-green-800">Attendance Marked</h3>
+                      <p className="text-xs text-green-700">{notification.studentName}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3 shadow-sm">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
+                      <AlertCircle size={17} />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-red-800">{notification.error?.title}</h3>
+                      <p className="mt-0.5 text-xs leading-relaxed text-red-700">{notification.error?.description}</p>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <div className="relative overflow-hidden rounded-2xl border-2 border-primary/20 bg-black shadow-lg md:mx-auto md:w-full md:max-w-[440px]">
+            <div
+              id="admin-qr-reader"
+              className="relative mx-auto min-h-[372px] w-full overflow-hidden sm:min-h-[400px] md:h-[400px] md:min-h-[400px] [&_#qr-shaded-region>div]:!hidden [&_video]:!h-full [&_video]:min-h-[372px] sm:[&_video]:min-h-[400px] md:[&_video]:!h-[400px] md:[&_video]:min-h-[400px] [&_video]:!w-full [&_video]:!object-cover"
+            />
+
+            {cameras.length > 1 && isScanning && (
+              <motion.button
+                type="button"
+                onClick={switchCamera}
+                whileTap={{ scale: 0.9 }}
+                className="absolute bottom-3.5 right-[max(1.5rem,calc(env(safe-area-inset-right)+1.25rem))] z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-primary shadow-lg backdrop-blur-sm transition hover:bg-white"
+                aria-label="Switch camera"
+              >
+                <SwitchCamera size={20} strokeWidth={2} />
+              </motion.button>
+            )}
+
+            {isScanning && (
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+                <div className="relative h-[240px] w-[240px] sm:h-[260px] sm:w-[260px]">
+                  <div className="absolute left-0 top-0 h-8 w-8 rounded-tl-sm border-l-4 border-t-4 border-primary" />
+                  <div className="absolute right-0 top-0 h-8 w-8 rounded-tr-sm border-r-4 border-t-4 border-primary" />
+                  <div className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-sm border-b-4 border-l-4 border-primary" />
+                  <div className="absolute bottom-0 right-0 h-8 w-8 rounded-br-sm border-b-4 border-r-4 border-primary" />
                 </div>
               </div>
             )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="relative overflow-hidden rounded-2xl border-2 border-primary/20 bg-black shadow-lg md:mx-auto md:w-full md:max-w-[440px]">
-        <div
-          id="admin-qr-reader"
-          className="relative mx-auto min-h-[372px] w-full overflow-hidden sm:min-h-[400px] md:h-[400px] md:min-h-[400px] [&_#qr-shaded-region>div]:!hidden [&_video]:!h-full [&_video]:min-h-[372px] sm:[&_video]:min-h-[400px] md:[&_video]:!h-[400px] md:[&_video]:min-h-[400px] [&_video]:!w-full [&_video]:!object-cover"
-        />
-
-        {cameras.length > 1 && isScanning && (
-          <motion.button
-            type="button"
-            onClick={switchCamera}
-            whileTap={{ scale: 0.9 }}
-            className="absolute bottom-3.5 right-[max(1.5rem,calc(env(safe-area-inset-right)+1.25rem))] z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-primary shadow-lg backdrop-blur-sm transition hover:bg-white"
-            aria-label="Switch camera"
-          >
-            <SwitchCamera size={20} strokeWidth={2} />
-          </motion.button>
-        )}
-
-        {isScanning && (
-          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-            <div className="relative h-[240px] w-[240px] sm:h-[260px] sm:w-[260px]">
-              <div className="absolute left-0 top-0 h-8 w-8 rounded-tl-sm border-l-4 border-t-4 border-primary" />
-              <div className="absolute right-0 top-0 h-8 w-8 rounded-tr-sm border-r-4 border-t-4 border-primary" />
-              <div className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-sm border-b-4 border-l-4 border-primary" />
-              <div className="absolute bottom-0 right-0 h-8 w-8 rounded-br-sm border-b-4 border-r-4 border-primary" />
-            </div>
           </div>
-        )}
-      </div>
 
-      <div
-        aria-live="polite"
-        className="flex items-center justify-center gap-2 rounded-lg bg-surface-muted px-4 py-3 md:mx-auto md:w-full md:max-w-[440px]"
-      >
-        {isProcessing ? (
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        ) : (
-          <span className={`h-2 w-2 rounded-full ${isScanning ? "bg-green-600" : "bg-gray-400"}`} />
-        )}
-        <p className="text-xs font-medium text-text-muted">{scanStatus}</p>
-      </div>
+          <div
+            aria-live="polite"
+            className="flex items-center justify-center gap-2 rounded-lg bg-surface-muted px-4 py-3 md:mx-auto md:w-full md:max-w-[440px]"
+          >
+            {isProcessing ? (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+            ) : (
+              <span className={`h-2 w-2 rounded-full ${isScanning ? "bg-green-600" : "bg-gray-400"}`} />
+            )}
+            <p className="text-xs font-medium text-text-muted">{scanStatus}</p>
+          </div>
+        </>
+      )}
     </div>
   );
 }

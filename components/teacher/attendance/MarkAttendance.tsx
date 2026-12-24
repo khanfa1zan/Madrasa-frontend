@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Users, Pencil } from "lucide-react";
 import { apiRequest, ApiError } from "@/lib/api/api-client";
+import { SUNDAY_HOLIDAY_MESSAGE } from "@/components/ui/AttendanceDatePicker";
+import { speakAttendanceConfirmation } from "@/lib/speech/attendanceVoice";
 import LoadingButton from "@/components/ui/LoadingButton";
 import {
   CardSkeleton,
@@ -174,6 +176,7 @@ export default function MarkAttendance({
       uniformIssues: s.uniformIssues,
       originalStatus: s.status as "PRESENT" | "ABSENT",
       originalUniformIssues: s.uniformIssues,
+      hasExistingRecord: true,
     }));
 
   const hasSubmittedAttendance = students.some((s) => s.alreadyMarked);
@@ -222,7 +225,12 @@ export default function MarkAttendance({
 
   async function submitAttendance() {
     if (holiday) {
-      setError(t.attendancePage.sundayHolidayError);
+      setError(SUNDAY_HOLIDAY_MESSAGE);
+      showToast({
+        variant: "error",
+        title: t.attendancePage.legendHoliday,
+        description: SUNDAY_HOLIDAY_MESSAGE,
+      });
       return;
     }
 
@@ -292,6 +300,7 @@ export default function MarkAttendance({
         title: t.attendancePage.attendanceSubmittedToastTitle,
         description: `${t.attendancePage.attendanceSubmittedToastDescPrefix} ${pendingStudents.length}`,
       });
+      speakAttendanceConfirmation("STUDENT");
     } catch (err) {
       let message: string = t.attendancePage.unableToSubmitAttendance;
       if (err instanceof ApiError) {
@@ -401,7 +410,7 @@ export default function MarkAttendance({
 
         {holiday && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-800">
-            {t.attendancePage.sundayHolidayBanner}
+            {SUNDAY_HOLIDAY_MESSAGE}
           </div>
         )}
 

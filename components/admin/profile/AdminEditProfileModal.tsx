@@ -5,6 +5,8 @@ import { apiRequest } from "@/lib/api/api-client";
 import LoadingButton from "@/components/ui/LoadingButton";
 import { useAppDispatch } from "@/lib/store/hooks";
 import { updateUserProfileName } from "@/lib/store/features/auth/authSlice";
+import { useLanguage } from "@/providers/LanguageProvider";
+import { useToast } from "@/providers/ToastProvider";
 
 interface UserProfile {
   id: number;
@@ -24,6 +26,8 @@ export default function AdminEditProfileModal({
   onClose,
   onUpdated,
 }: AdminEditProfileModalProps) {
+  const { t } = useLanguage();
+  const { showToast } = useToast();
   const dispatch = useAppDispatch();
   const [fullName, setFullName] = useState(profile.fullName);
   const [email, setEmail] = useState(profile.email);
@@ -38,7 +42,7 @@ export default function AdminEditProfileModal({
     const trimmedEmail = email.trim();
 
     if (!trimmedName || !trimmedEmail) {
-      setError("Full name and email are required.");
+      setError(t.profilePage.fullNameAndEmailRequired);
       return;
     }
 
@@ -51,10 +55,24 @@ export default function AdminEditProfileModal({
       });
 
       dispatch(updateUserProfileName(updatedProfile.fullName));
+      showToast({
+        variant: "success",
+        title: t.profilePage.profileUpdatedToastTitle,
+        description: t.profilePage.profileUpdatedToastDesc,
+      });
       onUpdated(updatedProfile);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update profile.");
+      const message =
+        err instanceof Error
+          ? err.message
+          : t.profilePage.failedToUpdateProfile;
+      setError(message);
+      showToast({
+        variant: "error",
+        title: t.profilePage.failedToUpdateProfile,
+        description: message,
+      });
     } finally {
       setIsSaving(false);
     }
@@ -64,13 +82,13 @@ export default function AdminEditProfileModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-xl">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">Edit Profile</h2>
+          <h2 className="text-lg font-bold">{t.profilePage.editProfileTitle}</h2>
           <button
             type="button"
             onClick={onClose}
             disabled={isSaving}
             className="text-xl text-text-muted disabled:opacity-50"
-            aria-label="Close"
+            aria-label={t.common.close}
           >
             &times;
           </button>
@@ -78,11 +96,14 @@ export default function AdminEditProfileModal({
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="mb-1 block text-sm font-medium">Full Name</label>
+            <label className="mb-1 block text-sm font-medium">
+              {t.profilePage.fullNameLabel}
+            </label>
             <input
               type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
+              placeholder={t.profilePage.fullNamePlaceholder}
               required
               maxLength={100}
               className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
@@ -90,11 +111,14 @@ export default function AdminEditProfileModal({
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium">Email Address</label>
+            <label className="mb-1 block text-sm font-medium">
+              {t.profilePage.emailAddressLabel}
+            </label>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              placeholder={t.profilePage.emailPlaceholder}
               required
               maxLength={254}
               className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
@@ -110,15 +134,15 @@ export default function AdminEditProfileModal({
               disabled={isSaving}
               className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold disabled:opacity-50"
             >
-              Cancel
+              {t.common.cancel}
             </button>
             <LoadingButton
               type="submit"
               isLoading={isSaving}
-              loadingText="Saving..."
+              loadingText={t.profilePage.savingProfile}
               className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-white disabled:opacity-60"
             >
-              Save Changes
+              {t.profilePage.updateProfileCta}
             </LoadingButton>
           </div>
         </form>

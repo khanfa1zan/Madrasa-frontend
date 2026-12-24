@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, UserCheck, Users, UserX } from "lucide-react";
 import { apiRequest } from "@/lib/api/api-client";
+import AttendanceDatePicker from "@/components/ui/AttendanceDatePicker";
 import { LoadingReveal, TableSkeleton } from "@/components/ui/Skeleton";
 
 interface DailyAttendance {
@@ -163,13 +164,13 @@ export default function TeacherAttendanceReport({
               className="w-[145px] rounded-lg border border-border bg-surface px-2.5 py-2 text-xs outline-none focus:border-primary"
             />
           ) : (
-            <input
-              type="date"
+            <AttendanceDatePicker
               value={selectedDate}
-              max={today}
-              onChange={(event) => setSelectedDate(event.target.value)}
-              aria-label="Filter by date"
-              className="w-[145px] rounded-lg border border-border bg-surface px-2.5 py-2 text-xs outline-none focus:border-primary"
+              maxDate={today}
+              align="end"
+              ariaLabel="Filter by date"
+              className="w-[175px]"
+              onChange={(newDate) => setSelectedDate(newDate)}
             />
           )}
         </div>

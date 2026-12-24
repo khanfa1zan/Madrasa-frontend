@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { UserCheck, Users, UserX, Pencil } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api/api-client";
+import AttendanceDatePicker, {
+  SUNDAY_HOLIDAY_MESSAGE,
+} from "@/components/ui/AttendanceDatePicker";
 import {
   ListSkeleton,
   LoadingReveal,
@@ -213,9 +216,9 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   async function openEditModal(date: string) {
     if (isSunday(date)) {
       showToast({
-        variant: "info",
+        variant: "error",
         title: t.attendancePage.legendHoliday,
-        description: t.attendancePage.sundayHolidayBanner,
+        description: SUNDAY_HOLIDAY_MESSAGE,
       });
       return;
     }
@@ -241,10 +244,11 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
             id: s.id,
             name: s.fullName,
             gender: s.gender,
-            status: att?.status ?? "ABSENT",
+            status: att?.status ?? null,
             uniformIssues: att?.uniformIssues ?? [],
-            originalStatus: att?.status ?? "ABSENT",
+            originalStatus: att?.status ?? null,
             originalUniformIssues: att?.uniformIssues ?? [],
+            hasExistingRecord: Boolean(att),
           };
         });
 
@@ -308,10 +312,10 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
   const totalPresent = records.filter((r) => r.status === "PRESENT").length;
   const totalAbsent = records.filter((r) => r.status === "ABSENT").length;
 
-  // Determine whether we have any editable (non-Sunday) dates in range
-  const hasEditableDates = dates.some(
-    (d) => !isSunday(d) && records.some((r) => r.date === d),
-  );
+  const todayIso = getLocalDate();
+
+  // Any non-Sunday non-future date in range can be opened for marking/editing
+  const hasEditableDates = dates.some((d) => !isSunday(d) && d <= todayIso);
 
   const handleFilterChange = (value: DateFilter) => {
     setFilter(value);
@@ -386,25 +390,25 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
             <label className="mb-1 block text-sm text-text-muted">
               {t.attendancePage.from}
             </label>
-            <input
-              type="date"
+            <AttendanceDatePicker
               value={fromDate}
-              max={toDate || getLocalDate()}
-              onChange={(event) => setFromDate(event.target.value)}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              maxDate={toDate || todayIso}
+              locale={locale}
+              ariaLabel={t.attendancePage.from}
+              onChange={(newDate) => setFromDate(newDate)}
             />
           </div>
           <div>
             <label className="mb-1 block text-sm text-text-muted">
               {t.attendancePage.to}
             </label>
-            <input
-              type="date"
+            <AttendanceDatePicker
               value={toDate}
-              min={fromDate}
-              max={getLocalDate()}
-              onChange={(event) => setToDate(event.target.value)}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              minDate={fromDate}
+              maxDate={todayIso}
+              locale={locale}
+              ariaLabel={t.attendancePage.to}
+              onChange={(newDate) => setToDate(newDate)}
             />
           </div>
         </div>
@@ -490,8 +494,8 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
         </div>
       ) : filter === "TODAY" ? (
         <>
-          {/* TODAY: Edit button sits between stats and the list — natural flow */}
-          {filteredRecords.length > 0 && !isSunday(fromDate) && (
+          {/* TODAY: Edit / Mark button available on non-Sunday even if no records yet */}
+          {!isSunday(fromDate) ? (
             <button
               type="button"
               onClick={() => void openEditModal(fromDate)}
@@ -503,8 +507,14 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
               ) : (
                 <Pencil size={15} />
               )}
-              {t.attendancePage.editAttendance}
+              {filteredRecords.length > 0
+                ? t.attendancePage.editAttendance
+                : "Mark / Edit Attendance"}
             </button>
+          ) : (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-800">
+              {SUNDAY_HOLIDAY_MESSAGE}
+            </div>
           )}
 
           {filteredRecords.length === 0 ? (
@@ -552,8 +562,30 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
           )}
         </>
       ) : matrixRows.length === 0 ? (
-        <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
-          {t.attendancePage.noAttendanceRecords}
+        <div className="space-y-3">
+          {hasEditableDates && (
+            <button
+              type="button"
+              onClick={() => {
+                const targetDate = [...dates]
+                  .reverse()
+                  .find((d) => !isSunday(d) && d <= todayIso);
+                if (targetDate) void openEditModal(targetDate);
+              }}
+              disabled={loadingEdit}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary-light/60 px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loadingEdit ? (
+                <span className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              ) : (
+                <Pencil size={15} />
+              )}
+              Mark / Edit Attendance
+            </button>
+          )}
+          <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-muted">
+            {t.attendancePage.noAttendanceRecords}
+          </div>
         </div>
       ) : (
         <LoadingReveal>
@@ -573,13 +605,20 @@ export default function ViewAttendance({ batchId }: ViewAttendanceProps) {
                 <button
                   type="button"
                   onClick={() => {
-                    const latestDate = [...dates]
+                    const latestRecorded = [...dates]
                       .reverse()
                       .find(
                         (d) =>
-                          !isSunday(d) && records.some((r) => r.date === d),
+                          !isSunday(d) &&
+                          d <= todayIso &&
+                          records.some((r) => r.date === d),
                       );
-                    if (latestDate) void openEditModal(latestDate);
+                    const latestValid =
+                      latestRecorded ??
+                      [...dates]
+                        .reverse()
+                        .find((d) => !isSunday(d) && d <= todayIso);
+                    if (latestValid) void openEditModal(latestValid);
                   }}
                   disabled={loadingEdit}
                   className="flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary-light/60 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-50"

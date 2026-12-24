@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import LoadingButton from "@/components/ui/LoadingButton";
 import Spinner from "@/components/ui/Spinner";
 import { useLanguage } from "@/providers/LanguageProvider";
@@ -100,8 +100,39 @@ export default function AddStudentModal({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [progressLabel, setProgressLabel] = useState("");
+  const photoPreviewRef = useRef("");
+
+  useEffect(() => {
+    return () => {
+      if (photoPreviewRef.current) {
+        URL.revokeObjectURL(photoPreviewRef.current);
+      }
+    };
+  }, []);
 
   if (!isOpen) return null;
+
+  function resetFormState(): void {
+    if (photoPreviewRef.current) {
+      URL.revokeObjectURL(photoPreviewRef.current);
+      photoPreviewRef.current = "";
+    }
+    setFullName("");
+    setAddress("");
+    setPhone("");
+    setGender("BOY");
+    setAdmissionDate(getIndiaToday());
+    setFeeRecords([]);
+    setPhoto(null);
+    setAadhaarFront(null);
+    setAadhaarBack(null);
+    setPhotoPreview("");
+    setPhotoError("");
+    setFrontError("");
+    setBackError("");
+    setError("");
+    setProgressLabel("");
+  }
 
   function generateFeeRecords(dateString: string): void {
     if (!dateString) {
@@ -151,9 +182,14 @@ export default function AddStudentModal({
       return;
     }
 
+    if (photoPreviewRef.current) {
+      URL.revokeObjectURL(photoPreviewRef.current);
+    }
+    const nextPreview = URL.createObjectURL(file);
+    photoPreviewRef.current = nextPreview;
     setPhoto(file);
     setPhotoError("");
-    setPhotoPreview(URL.createObjectURL(file));
+    setPhotoPreview(nextPreview);
     setError("");
   }
 
@@ -248,6 +284,8 @@ export default function AddStudentModal({
         },
         (statusText) => setProgressLabel(statusText),
       );
+
+      resetFormState();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add student.");
     } finally {
@@ -536,60 +574,44 @@ export default function AddStudentModal({
                   });
 
                   return (
-                    <div
+                    <label
                       key={record.monthYear}
-                      className="flex items-center justify-between gap-3 rounded-lg bg-surface p-3"
+                      className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-surface p-3"
                     >
-                      <span className="text-sm font-medium text-text-primary">
-                        {monthName}
-                      </span>
-
-                      <div className="flex gap-2">
-                        <label className="flex cursor-pointer items-center gap-2">
-                          <input
-                            type="radio"
-                            name={`fee-${record.monthYear}`}
-                            checked={!record.isPaid}
-                            disabled={isSubmitting}
-                            onChange={() =>
-                              setFeeRecords((prev) =>
-                                prev.map((item) =>
-                                  item.monthYear === record.monthYear
-                                    ? { ...item, isPaid: false }
-                                    : item,
-                                ),
-                              )
-                            }
-                            className="h-4 w-4 accent-primary"
-                          />
-                          <span className="text-sm text-text-muted">
-                            {t.studentsPage.unpaid}
-                          </span>
-                        </label>
-
-                        <label className="flex cursor-pointer items-center gap-2">
-                          <input
-                            type="radio"
-                            name={`fee-${record.monthYear}`}
-                            checked={record.isPaid}
-                            disabled={isSubmitting}
-                            onChange={() =>
-                              setFeeRecords((prev) =>
-                                prev.map((item) =>
-                                  item.monthYear === record.monthYear
-                                    ? { ...item, isPaid: true }
-                                    : item,
-                                ),
-                              )
-                            }
-                            className="h-4 w-4 accent-primary"
-                          />
-                          <span className="text-sm text-text-muted">
-                            {t.studentsPage.paid}
-                          </span>
-                        </label>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-text-primary">
+                          {monthName}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            record.isPaid
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-surface-muted text-text-muted"
+                          }`}
+                        >
+                          {record.isPaid
+                            ? t.studentsPage.paid
+                            : t.studentsPage.unpaid}
+                        </span>
                       </div>
-                    </div>
+
+                      <input
+                        type="checkbox"
+                        checked={record.isPaid}
+                        disabled={isSubmitting}
+                        aria-label={`Mark ${monthName} fee as paid`}
+                        onChange={(event) =>
+                          setFeeRecords((prev) =>
+                            prev.map((item) =>
+                              item.monthYear === record.monthYear
+                                ? { ...item, isPaid: event.target.checked }
+                                : item,
+                            ),
+                          )
+                        }
+                        className="h-4 w-4 accent-primary"
+                      />
+                    </label>
                   );
                 })}
               </div>

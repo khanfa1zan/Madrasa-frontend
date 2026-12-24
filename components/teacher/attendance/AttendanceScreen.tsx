@@ -5,6 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 
 import { apiRequest, ApiError } from "@/lib/api/api-client";
+import {
+  getLocalIsoDate,
+  isSundayIsoDate,
+  SUNDAY_HOLIDAY_MESSAGE,
+} from "@/components/ui/AttendanceDatePicker";
+import { speakAttendanceConfirmation } from "@/lib/speech/attendanceVoice";
 import { ListSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import Spinner from "@/components/ui/Spinner";
 import { useToast } from "@/providers/ToastProvider";
@@ -39,6 +45,7 @@ export default function AttendanceScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const teacherCardRef = useRef<HTMLDivElement | null>(null);
+  const holiday = isSundayIsoDate(getLocalIsoDate());
 
   useEffect(() => {
     if (!batchId || Number.isNaN(batchId)) {
@@ -82,6 +89,16 @@ export default function AttendanceScreen() {
   }, [batchId, t.attendancePage.failedTeacherAttendanceCheck]);
 
   async function handleTeacherAttendance() {
+    if (holiday) {
+      setError(SUNDAY_HOLIDAY_MESSAGE);
+      showToast({
+        variant: "error",
+        title: t.attendancePage.legendHoliday,
+        description: SUNDAY_HOLIDAY_MESSAGE,
+      });
+      return;
+    }
+
     if (teacherMarked || isSubmitting) return;
 
     setIsSubmitting(true);
@@ -99,6 +116,7 @@ export default function AttendanceScreen() {
         title: t.attendancePage.yourAttendanceMarkedToastTitle,
         description: t.attendancePage.yourAttendanceMarkedToastDesc,
       });
+      speakAttendanceConfirmation("TEACHER");
     } catch (err) {
       const message =
         err instanceof ApiError
@@ -152,11 +170,17 @@ export default function AttendanceScreen() {
       </div>
 
       {/* Teacher attendance */}
+      {holiday && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-800">
+          {SUNDAY_HOLIDAY_MESSAGE}
+        </div>
+      )}
+
       <div
         ref={teacherCardRef}
         aria-busy={isLoading || isSubmitting}
         className={`scroll-mt-24 flex items-center justify-between gap-3 rounded-xl p-4 transition-all duration-300 ${
-          isLoading || teacherMarked
+          holiday || isLoading || teacherMarked
             ? "border border-border bg-surface"
             : highlightTeacherCard
               ? "border-2 border-primary bg-primary-light/85 shadow-md ring-4 ring-primary/25"
@@ -166,7 +190,7 @@ export default function AttendanceScreen() {
         <label
           htmlFor="teacher-attendance-checkbox"
           className={`min-w-0 flex-1 ${
-            isLoading || isSubmitting || teacherMarked || !!error
+            holiday || isLoading || isSubmitting || teacherMarked || !!error
               ? "cursor-default"
               : "cursor-pointer"
           }`}
@@ -183,16 +207,20 @@ export default function AttendanceScreen() {
           ) : (
             <p
               className={`mt-1 text-xs ${
-                teacherMarked
-                  ? "font-medium text-primary"
-                  : "font-medium text-primary-dark"
+                holiday
+                  ? "font-medium text-amber-700"
+                  : teacherMarked
+                    ? "font-medium text-primary"
+                    : "font-medium text-primary-dark"
               }`}
             >
-              {isSubmitting
-                ? t.attendancePage.markingAttendance
-                : teacherMarked
-                  ? t.attendancePage.markedPresent
-                  : t.attendancePage.markBeforeStudents}
+              {holiday
+                ? SUNDAY_HOLIDAY_MESSAGE
+                : isSubmitting
+                  ? t.attendancePage.markingAttendance
+                  : teacherMarked
+                    ? t.attendancePage.markedPresent
+                    : t.attendancePage.markBeforeStudents}
             </p>
           )}
         </label>
@@ -204,7 +232,9 @@ export default function AttendanceScreen() {
             id="teacher-attendance-checkbox"
             type="checkbox"
             checked={teacherMarked}
-            disabled={isLoading || isSubmitting || teacherMarked || !!error}
+            disabled={
+              holiday || isLoading || isSubmitting || teacherMarked || !!error
+            }
             onChange={handleTeacherAttendance}
             className="h-5 w-5 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
             aria-label={t.attendancePage.markAttendanceCta}
