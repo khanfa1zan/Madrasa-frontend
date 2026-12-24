@@ -242,11 +242,15 @@ export default function EditAttendanceModal({
     );
     const unmarkedStudents = students.filter((s) => s.status === null);
 
-    // If marking a previously unmarked date, every eligible student must be selected.
-    if (!hasExistingRecords && unmarkedStudents.length > 0) {
-      setError(
-        `${t.attendancePage.markAllStudentsErrorPrefix} ${unmarkedStudents.length}`,
-      );
+    // Every eligible student must be marked PRESENT or ABSENT before submitting/saving.
+    if (unmarkedStudents.length > 0) {
+      const validationMessage = `Baraye meherbani sabhi talaba ki attendance mark karein. Baqi: ${unmarkedStudents.length}`;
+      setError(validationMessage);
+      showToast({
+        variant: "error",
+        title: validationMessage,
+        position: "bottom-center",
+      });
       return;
     }
 

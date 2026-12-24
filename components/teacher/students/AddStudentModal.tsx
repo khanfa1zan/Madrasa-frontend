@@ -85,7 +85,7 @@ export default function AddStudentModal({
   const [admissionDate, setAdmissionDate] = useState(getIndiaToday());
 
   const [feeRecords, setFeeRecords] = useState<
-    Array<{ monthYear: string; isPaid: boolean }>
+    Array<{ monthYear: string; isPaid: boolean | null }>
   >([]);
 
   const [photo, setPhoto] = useState<File | null>(null);
@@ -143,7 +143,7 @@ export default function AddStudentModal({
     const [admissionYear, admissionMonth] = dateString.split("-").map(Number);
     const [currentYear, currentMonth] = getIndiaToday().split("-").map(Number);
 
-    const months: Array<{ monthYear: string; isPaid: boolean }> = [];
+    const months: Array<{ monthYear: string; isPaid: boolean | null }> = [];
 
     const tempDate = new Date(admissionYear, admissionMonth - 1, 1);
     const currentDate = new Date(currentYear, currentMonth - 1, 1);
@@ -153,7 +153,7 @@ export default function AddStudentModal({
         monthYear: `${tempDate.getFullYear()}-${String(
           tempDate.getMonth() + 1,
         ).padStart(2, "0")}`,
-        isPaid: false,
+        isPaid: null,
       });
 
       tempDate.setMonth(tempDate.getMonth() + 1);
@@ -280,7 +280,10 @@ export default function AddStudentModal({
           aadhaarFront,
           aadhaarBack,
           admissionDate,
-          feeRecords,
+          feeRecords: feeRecords.map((record) => ({
+            monthYear: record.monthYear,
+            isPaid: record.isPaid === true,
+          })),
         },
         (statusText) => setProgressLabel(statusText),
       );
@@ -574,44 +577,60 @@ export default function AddStudentModal({
                   });
 
                   return (
-                    <label
+                    <div
                       key={record.monthYear}
-                      className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-surface p-3"
+                      className="flex items-center justify-between gap-3 rounded-lg bg-surface p-3"
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium text-text-primary">
-                          {monthName}
-                        </span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            record.isPaid
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-surface-muted text-text-muted"
-                          }`}
-                        >
-                          {record.isPaid
-                            ? t.studentsPage.paid
-                            : t.studentsPage.unpaid}
-                        </span>
-                      </div>
+                      <span className="text-sm font-medium text-text-primary">
+                        {monthName}
+                      </span>
 
-                      <input
-                        type="checkbox"
-                        checked={record.isPaid}
-                        disabled={isSubmitting}
-                        aria-label={`Mark ${monthName} fee as paid`}
-                        onChange={(event) =>
-                          setFeeRecords((prev) =>
-                            prev.map((item) =>
-                              item.monthYear === record.monthYear
-                                ? { ...item, isPaid: event.target.checked }
-                                : item,
-                            ),
-                          )
-                        }
-                        className="h-4 w-4 accent-primary"
-                      />
-                    </label>
+                      <div className="flex gap-2">
+                        <label className="flex cursor-pointer items-center gap-2">
+                          <input
+                            type="radio"
+                            name={`fee-${record.monthYear}`}
+                            checked={record.isPaid === false}
+                            disabled={isSubmitting}
+                            onChange={() =>
+                              setFeeRecords((prev) =>
+                                prev.map((item) =>
+                                  item.monthYear === record.monthYear
+                                    ? { ...item, isPaid: false }
+                                    : item,
+                                ),
+                              )
+                            }
+                            className="h-4 w-4 accent-primary"
+                          />
+                          <span className="text-sm text-text-muted">
+                            {t.studentsPage.unpaid}
+                          </span>
+                        </label>
+
+                        <label className="flex cursor-pointer items-center gap-2">
+                          <input
+                            type="radio"
+                            name={`fee-${record.monthYear}`}
+                            checked={record.isPaid === true}
+                            disabled={isSubmitting}
+                            onChange={() =>
+                              setFeeRecords((prev) =>
+                                prev.map((item) =>
+                                  item.monthYear === record.monthYear
+                                    ? { ...item, isPaid: true }
+                                    : item,
+                                ),
+                              )
+                            }
+                            className="h-4 w-4 accent-primary"
+                          />
+                          <span className="text-sm text-text-muted">
+                            {t.studentsPage.paid}
+                          </span>
+                        </label>
+                      </div>
+                    </div>
                   );
                 })}
               </div>

@@ -12,16 +12,19 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 export type ToastVariant = "success" | "error" | "info";
+export type ToastPosition = "default" | "bottom-center";
 
 export interface ToastInput {
   variant: ToastVariant;
   title: string;
   description?: string;
   durationMs?: number;
+  position?: ToastPosition;
 }
 
 interface ToastItem extends ToastInput {
   id: number;
+  position: ToastPosition;
 }
 
 interface ToastContextValue {
@@ -75,9 +78,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const showToast = useCallback(
-    ({ durationMs = DEFAULT_DURATION_MS, ...input }: ToastInput) => {
+    ({
+      durationMs = DEFAULT_DURATION_MS,
+      position = "default",
+      ...input
+    }: ToastInput) => {
       const id = nextIdRef.current++;
-      setToasts((current) => [...current.slice(-2), { ...input, id }]);
+      setToasts((current) => [...current.slice(-2), { ...input, position, id }]);
 
       const timer = setTimeout(() => {
         timersRef.current.delete(id);
@@ -102,6 +109,58 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     [showToast, dismissToast],
   );
 
+  const defaultToasts = toasts.filter((toast) => toast.position !== "bottom-center");
+  const bottomCenterToasts = toasts.filter(
+    (toast) => toast.position === "bottom-center",
+  );
+
+  const renderToastCard = (toast: ToastItem) => {
+    const style = VARIANT_STYLES[toast.variant];
+
+    return (
+      <motion.div
+        key={toast.id}
+        role={toast.variant === "error" ? "alert" : "status"}
+        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+        transition={{
+          duration: shouldReduceMotion ? 0.1 : 0.2,
+          ease: "easeOut",
+        }}
+        className={`pointer-events-auto w-full max-w-sm rounded-xl border ${style.border} bg-surface p-3.5 shadow-xl`}
+      >
+        <div className="flex items-start gap-3">
+          <div
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${style.badge}`}
+          >
+            {style.icon}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-text-primary">
+              {toast.title}
+            </p>
+            {toast.description && (
+              <p className="mt-0.5 text-xs text-text-muted">
+                {toast.description}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => dismissToast(toast.id)}
+            aria-label="Dismiss notification"
+            className="rounded-md px-1 text-base leading-none text-text-muted hover:text-text-primary"
+          >
+            ×
+          </button>
+        </div>
+      </motion.div>
+    );
+  };
+
   return (
     <ToastContext.Provider value={value}>
       {children}
@@ -112,56 +171,17 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         className="pointer-events-none fixed inset-x-0 bottom-20 z-[150] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:bottom-6 sm:end-6 sm:items-end"
       >
         <AnimatePresence initial={false}>
-          {toasts.map((toast) => {
-            const style = VARIANT_STYLES[toast.variant];
+          {defaultToasts.map(renderToastCard)}
+        </AnimatePresence>
+      </div>
 
-            return (
-              <motion.div
-                key={toast.id}
-                role={toast.variant === "error" ? "alert" : "status"}
-                initial={
-                  shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }
-                }
-                animate={{ opacity: 1, y: 0 }}
-                exit={
-                  shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }
-                }
-                transition={{
-                  duration: shouldReduceMotion ? 0.1 : 0.2,
-                  ease: "easeOut",
-                }}
-                className={`pointer-events-auto w-full max-w-sm rounded-xl border ${style.border} bg-surface p-3.5 shadow-xl`}
-              >
-                <div className="flex items-start gap-3">
-                  <div
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${style.badge}`}
-                  >
-                    {style.icon}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-text-primary">
-                      {toast.title}
-                    </p>
-                    {toast.description && (
-                      <p className="mt-0.5 text-xs text-text-muted">
-                        {toast.description}
-                      </p>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => dismissToast(toast.id)}
-                    aria-label="Dismiss notification"
-                    className="rounded-md px-1 text-base leading-none text-text-muted hover:text-text-primary"
-                  >
-                    ×
-                  </button>
-                </div>
-              </motion.div>
-            );
-          })}
+      <div
+        aria-live="polite"
+        aria-atomic="true"
+        className="pointer-events-none fixed inset-x-0 bottom-20 z-[160] flex flex-col items-center gap-2 px-4 sm:bottom-6"
+      >
+        <AnimatePresence initial={false}>
+          {bottomCenterToasts.map(renderToastCard)}
         </AnimatePresence>
       </div>
     </ToastContext.Provider>

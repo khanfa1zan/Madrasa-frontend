@@ -181,9 +181,8 @@ export default function SuperAdminNavbar() {
 
               <ChevronDown
                 size={15}
-                className={`hidden text-text-muted transition-transform sm:block ${
-                  isProfileOpen ? "rotate-180" : ""
-                }`}
+                className={`hidden text-text-muted transition-transform sm:block ${isProfileOpen ? "rotate-180" : ""
+                  }`}
               />
             </button>
 
@@ -203,13 +202,13 @@ export default function SuperAdminNavbar() {
                   {isLoadingProfile ? t.common.loading : t.nav.editProfile}
                 </button>
 
-                <button
+                {/* <button
                   type="button"
                   className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm text-text-primary transition hover:bg-background"
                 >
                   <LockKeyhole size={17} />
                   {t.nav.resetPassword}
-                </button>
+                </button> */}
 
                 <div className="my-1 border-t border-border" />
 

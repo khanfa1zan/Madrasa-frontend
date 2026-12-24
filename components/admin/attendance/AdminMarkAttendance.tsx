@@ -181,7 +181,13 @@ export default function AdminMarkAttendance({ batchId }: AdminMarkAttendanceProp
 
     const unmarked = pendingStudents.filter((s) => s.status === null);
     if (unmarked.length > 0) {
-      setError(`${t.attendancePage.markAllStudentsErrorPrefix} ${unmarked.length}`);
+      const validationMessage = `Baraye meherbani sabhi talaba ki attendance mark karein. Baqi: ${unmarked.length}`;
+      setError(validationMessage);
+      showToast({
+        variant: "error",
+        title: validationMessage,
+        position: "bottom-center",
+      });
       return;
     }
 

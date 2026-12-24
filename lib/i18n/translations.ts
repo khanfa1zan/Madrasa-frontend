@@ -240,10 +240,13 @@ export const translations = {
     teacherHome: {
       greetingPrefix: "السلام علیکم،",
       assignedBatchesCount: "تفویض شدہ بیچز",
+      singleAssignedBatch: "تفویض شدہ بیچ",
+      selectBatchHint: "حاضری، طلبہ اور فیس کے لیے بیچ منتخب کریں",
       open: "کھولیں",
       assignedBatchesSubtitle: "تفویض کردہ بیچ",
       loadingBatches: "آپ کے تفویض کردہ بیچز لوڈ ہو رہے ہیں...",
       failedToLoadAssignedBatches: "آپ کے تفویض کردہ بیچز لوڈ نہیں ہو سکے۔",
+      connectionError: "سرور سے رابطہ نہیں ہو سکا۔",
     },
     studentsPage: {
       studentsPageTitle: "تمام طلبہ",
@@ -855,10 +858,13 @@ export const translations = {
     teacherHome: {
       greetingPrefix: "Assalam o Alaikum,",
       assignedBatchesCount: "Assigned batches",
+      singleAssignedBatch: "Assigned batch",
+      selectBatchHint: "Attendance, talaba aur fees ke liye batch select karein",
       open: "Open karein",
       assignedBatchesSubtitle: "assigned batch(es)",
       loadingBatches: "Aapke assigned batches load ho rahe hain...",
       failedToLoadAssignedBatches: "Aapke assigned batches load nahi ho sake.",
+      connectionError: "Server se connect nahi ho saka.",
     },
     studentsPage: {
       studentsHeadingSuffix: "Talaba",

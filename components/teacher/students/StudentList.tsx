@@ -108,9 +108,9 @@ export default function StudentList({
       </div>
 
       <div className="flex items-center justify-between px-1">
-        <p className="text-xs text-text-muted">
+        {/* <p className="text-xs text-text-muted">
           {t.studentsPage.showingPrefix} {students.length} {t.common.students}
-        </p>
+        </p> */}
         <p className="text-xs text-text-muted">{t.studentsPage.scrollHint}</p>
       </div>
 
@@ -148,9 +148,8 @@ export default function StudentList({
                         ? () => setDetailsStudent(student)
                         : undefined
                     }
-                    className={`transition hover:bg-surface-muted/60 ${
-                      isSuperAdmin ? "cursor-pointer" : ""
-                    }`}
+                    className={`transition hover:bg-surface-muted/60 ${isSuperAdmin ? "cursor-pointer" : ""
+                      }`}
                   >
                     <td className="px-3 py-4">
                       <div className="flex items-center gap-2.5">

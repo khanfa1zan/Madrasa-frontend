@@ -15,9 +15,9 @@ interface Batch {
   active: boolean;
 }
 
-function formatTime(time: string): string {
+function formatTime(time: string, locale: string): string {
   const [hours, minutes] = time.split(":").map(Number);
-  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString("en-IN", {
+  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(locale, {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
@@ -25,11 +25,12 @@ function formatTime(time: string): string {
 }
 
 export default function AdminScreen() {
+  const { t, language } = useLanguage();
+  const locale = language === "ur" ? "ur-PK" : "en-IN";
   const [batches, setBatches] = useState<Batch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const user = useAppSelector((state) => state.auth.user);
-  const { t, language } = useLanguage();
 
   useEffect(() => {
     async function fetchBatches() {
@@ -38,16 +39,16 @@ export default function AdminScreen() {
         setBatches(response);
       } catch (err) {
         if (err instanceof ApiError) {
-          setError(`Unable to load batches (${err.status}).`);
+          setError(`${t.teacherHome.failedToLoadAssignedBatches} (${err.status})`);
         } else {
-          setError("Unable to connect to the server.");
+          setError(t.teacherHome.connectionError);
         }
       } finally {
         setIsLoading(false);
       }
     }
     fetchBatches();
-  }, []);
+  }, [t.teacherHome.connectionError, t.teacherHome.failedToLoadAssignedBatches]);
 
   const greeting = language === "ur" ? "السلام علیکم" : "Assalamu Alaikum";
   const adminLabel = language === "ur" ? "ایڈمن" : "Admin";
@@ -94,8 +95,8 @@ export default function AdminScreen() {
                 >
                   <div>
                     <h3 className="text-base font-bold">{batch.batchName}</h3>
-                    <p className="mt-1 w-fit text-xs font-semibold text-text-secondary">
-                      {formatTime(batch.startTime)} – {formatTime(batch.endTime)}
+                    <p dir="ltr" className="mt-1 w-fit text-xs font-semibold text-text-secondary">
+                      {formatTime(batch.startTime, locale)} – {formatTime(batch.endTime, locale)}
                     </p>
                   </div>
                   <div className="mt-3 flex items-center justify-between border-t border-border pt-2">
@@ -117,7 +118,7 @@ export default function AdminScreen() {
                     </div>
                     <span className="text-xs font-bold text-primary">
                       {language === "ur" ? "کھولیں" : "Open"}{" "}
-                      <span className="inline-block">→</span>
+                      <span className="inline-block rtl:rotate-180">→</span>
                     </span>
                   </div>
                 </Link>

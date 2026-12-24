@@ -21,23 +21,23 @@ export default function TeacherHeader({ teacherName }: TeacherHeaderProps) {
 
   return (
     <header className="bg-primary text-white">
-      <div className="fix flex items-center justify-between gap-3 py-4">
-        <div className="min-w-0">
-          <h1 className="truncate text-base font-semibold">
+      <div className="fix flex items-center justify-between gap-2.5 py-3.5 sm:gap-3 sm:py-4">
+        <div className="min-w-0 flex-1 text-start">
+          <h1 className="truncate text-sm font-semibold leading-relaxed sm:text-base">
             {t.common.madrasaName}
           </h1>
-          <p className="mt-0.5 text-xs text-primary-light">
+          <p className="mt-0.5 truncate text-[11px] text-primary-light sm:text-xs">
             {t.common.teacherPortal}
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <LanguageToggle />
-          <div className="text-end">
-            <p className="max-w-[140px] truncate text-sm font-medium sm:max-w-xs">
+          <div className="min-w-0 text-end">
+            <p className="max-w-[105px] truncate text-xs font-medium leading-relaxed sm:max-w-[180px] sm:text-sm">
               {displayName}
             </p>
-            <p className="text-xs text-primary-light">
+            <p className="text-[11px] text-primary-light sm:text-xs">
               {t.common.teacherRole}
             </p>
           </div>
