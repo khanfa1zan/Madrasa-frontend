@@ -279,11 +279,10 @@ export default function SuperAdminBatchesScreen() {
                     </div>
 
                     <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                        batch.isActive
-                          ? "border border-emerald-200/80 bg-emerald-50 text-emerald-700"
-                          : "bg-surface-muted text-text-muted"
-                      }`}
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${batch.isActive
+                        ? "border border-emerald-200/80 bg-emerald-50 text-emerald-700"
+                        : "bg-surface-muted text-text-muted"
+                        }`}
                     >
                       {batch.isActive
                         ? t.batchesPage.active
@@ -292,7 +291,7 @@ export default function SuperAdminBatchesScreen() {
                   </div>
 
                   {/* Stats Row */}
-                  <div className="mt-3.5 grid grid-cols-2 gap-2.5 border-t border-border pt-3.5">
+                  <div className="mt-3.5 grid grid-cols-1 gap-2.5 border-t border-border pt-3.5">
                     <div className="flex items-center gap-2.5 rounded-xl bg-background/70 px-3 py-2">
                       <Users size={15} className="shrink-0 text-primary" />
                       <div className="min-w-0">
@@ -305,7 +304,7 @@ export default function SuperAdminBatchesScreen() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5 rounded-xl bg-background/70 px-3 py-2">
+                    {/* <div className="flex items-center gap-2.5 rounded-xl bg-background/70 px-3 py-2">
                       <GraduationCap
                         size={15}
                         className="shrink-0 text-primary"
@@ -318,7 +317,7 @@ export default function SuperAdminBatchesScreen() {
                           {batch.teacher ? 1 : 0}
                         </p>
                       </div>
-                    </div>
+                    </div> */}
                   </div>
 
                   {/* Assigned Teacher Structured Section */}
