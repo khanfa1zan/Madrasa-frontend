@@ -174,12 +174,12 @@ export default function SuperAdminBatchesScreen() {
       <main className="fix space-y-5 py-4">
         <section className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold text-text-primary">
+            <h1 className="text-[16px] font-bold text-text-primary">
               {t.batchesPage.title}
             </h1>
-            <p className="mt-1 text-xs text-text-muted">
+            {/* <p className="mt-1 text-xs text-text-muted">
               {t.batchesPage.subtitle}
-            </p>
+            </p> */}
           </div>
 
           <button
@@ -323,7 +323,7 @@ export default function SuperAdminBatchesScreen() {
                       </div>
                     )}
                   </div>
-                  <div className="mt-3.5 grid grid-cols-1 gap-2.5 border-t border-border pt-3.5">
+                  {/* <div className="mt-3.5 grid grid-cols-1 gap-2.5 border-t border-border pt-3.5">
                     <div className="flex items-center gap-2.5 rounded-xl bg-background/70 px-3 py-2">
                       <Users size={15} className="shrink-0 text-primary" />
                       <div className="min-w-0">
@@ -334,9 +334,9 @@ export default function SuperAdminBatchesScreen() {
                           {batch.studentCount}
                         </p>
                       </div>
-                    </div>
+                    </div> */}
 
-                    {/* <div className="flex items-center gap-2.5 rounded-xl bg-background/70 px-3 py-2">
+                  {/* <div className="flex items-center gap-2.5 rounded-xl bg-background/70 px-3 py-2">
                       <GraduationCap
                         size={15}
                         className="shrink-0 text-primary"
@@ -350,7 +350,7 @@ export default function SuperAdminBatchesScreen() {
                         </p>
                       </div>
                     </div> */}
-                  </div>
+                  {/* </div> */}
 
                   {/* Card Actions */}
                   <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-border/70 pt-3">
