@@ -16,6 +16,7 @@ import { APP_ROUTES } from "@/lib/constants/routes";
 import { useAppDispatch } from "@/lib/store/hooks";
 import { logoutUser } from "@/lib/store/features/auth/authThunks";
 import { usePageTransition } from "@/providers/PageTransitionProvider";
+import ChangePasswordModal from "./ChangePasswordModal";
 
 function getCurrentMonth() {
   const now = new Date();
@@ -43,6 +44,7 @@ export default function ProfileScreen() {
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
 
   const { navigateWithTransition } = usePageTransition();
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const dispatch = useAppDispatch();
 
   useEffect(() => {
@@ -129,8 +131,13 @@ export default function ProfileScreen() {
   };
 
   const handleChangePassword = () => {
-    window.alert("Change Password will be implemented later.");
-  };
+  setIsChangePasswordOpen(true);
+};
+
+const handlePasswordChanged = () => {
+  setIsChangePasswordOpen(false);
+  navigateWithTransition(APP_ROUTES.LOGIN, { method: "replace" });
+};
 
   const today = new Date();
   const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
@@ -195,6 +202,12 @@ export default function ProfileScreen() {
           onUpdated={setProfile}
         />
       )}
+      {isChangePasswordOpen && (
+  <ChangePasswordModal
+    onClose={() => setIsChangePasswordOpen(false)}
+    onChanged={handlePasswordChanged}
+  />
+)}
     </div>
   );
 }

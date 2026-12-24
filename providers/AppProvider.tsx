@@ -1,3 +1,4 @@
+
 "use client";
 
 import { GoogleOAuthProvider } from "@react-oauth/google";
@@ -17,3 +18,4 @@ export default function AppProviders({
     </GoogleOAuthProvider>
   );
 }
+  

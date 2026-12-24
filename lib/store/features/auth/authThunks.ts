@@ -40,6 +40,11 @@ interface ResetPasswordCredentials {
   newPassword: string;
 }
 
+interface ChangePasswordCredentials {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
 export const loginUser = createAsyncThunk<
   LoginPayload,
   LoginCredentials,
@@ -237,6 +242,38 @@ export const resetPassword = createAsyncThunk<
           ? data
           : ((data as { message?: string } | null)?.message ??
               "Password reset failed."),
+      );
+    }
+
+    return rejectWithValue("Unable to connect to the server.");
+  }
+});
+
+
+export const changePassword = createAsyncThunk<
+  string,
+  ChangePasswordCredentials,
+  { rejectValue: string }
+>("auth/changePassword", async (credentials, { rejectWithValue, dispatch }) => {
+  try {
+    const response = await apiRequest<string>("/api/auth/change-password", {
+      method: "PUT",
+      body: JSON.stringify(credentials),
+    });
+
+    // Backend has revoked all refresh-token sessions.
+    setAccessToken(null);
+    clearUserActivity();
+    dispatch(clearCredentials());
+
+    return response;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return rejectWithValue(
+        typeof error.data === "string"
+          ? error.data
+          : ((error.data as { message?: string } | null)?.message ??
+              "Unable to change password."),
       );
     }
 
