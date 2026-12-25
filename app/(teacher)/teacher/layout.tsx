@@ -11,6 +11,38 @@ interface TeacherLayoutProps {
   children: React.ReactNode;
 }
 
+function TeacherLoadingSkeleton() {
+  return (
+    <div className="min-h-screen bg-background p-5">
+      <div className="fix space-y-8">
+        <div className="flex items-center justify-between">
+          <div className="skeleton-shimmer h-10 w-36 rounded-lg" />
+          <div className="skeleton-shimmer h-10 w-10 rounded-full" />
+        </div>
+
+        <div className="space-y-3">
+          <div className="skeleton-shimmer h-7 w-52 rounded-md" />
+          <div className="skeleton-shimmer h-4 w-64 rounded-md" />
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          {[1, 2, 3, 4].map((item) => (
+            <div
+              key={item}
+              className="rounded-xl border border-border bg-surface p-5 space-y-4"
+            >
+              <div className="skeleton-shimmer h-10 w-10 rounded-lg" />
+              <div className="skeleton-shimmer h-5 w-32 rounded-md" />
+              <div className="skeleton-shimmer h-8 w-24 rounded-md" />
+            </div>
+          ))}
+        </div>
+
+        <div className="skeleton-shimmer h-48 w-full rounded-xl" />
+      </div>
+    </div>
+  );
+}
 export default function TeacherLayout({ children }: TeacherLayoutProps) {
   const router = useRouter();
 
@@ -36,7 +68,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
   }, [isInitialized, isAuthenticated, user, router]);
 
   if (!isInitialized || !isAuthenticated || user?.role !== "TEACHER") {
-    return null;
+    return <DashboardLoadingSkeleton />;
   }
 
   return (
