@@ -71,7 +71,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
   if (!isInitialized || !isAuthenticated || user?.role !== "TEACHER") {
     return <DashboardLoadingSkeleton />;
   }
-
+  // 
   return (
     <>
       <TeacherHeader teacherName={user.fullName} />
