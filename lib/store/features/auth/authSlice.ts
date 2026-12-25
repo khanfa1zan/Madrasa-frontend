@@ -85,22 +85,22 @@ const authSlice = createSlice({
       })
 
       // Restore session
-      .addCase(restoreSession.fulfilled, (state, action) => {
-        state.user = action.payload.user;
-        state.accessToken = action.payload.accessToken;
-        state.isAuthenticated = true;
-        state.isInitialized = true;
-        state.status = "idle";
-        state.error = null;
-      })
-      .addCase(restoreSession.rejected, (state) => {
-        state.user = null;
-        state.accessToken = null;
-        state.isAuthenticated = false;
-        state.isInitialized = true;
-        state.status = "idle";
-        state.error = null;
-      })
+      // .addCase(restoreSession.fulfilled, (state, action) => {
+      //   state.user = action.payload.user;
+      //   state.accessToken = action.payload.accessToken;
+      //   state.isAuthenticated = true;
+      //   state.isInitialized = true;
+      //   state.status = "idle";
+      //   state.error = null;
+      // })
+      // .addCase(restoreSession.rejected, (state) => {
+      //   state.user = null;
+      //   state.accessToken = null;
+      //   state.isAuthenticated = false;
+      //   state.isInitialized = true;
+      //   state.status = "idle";
+      //   state.error = null;
+      // })
       .addCase(logoutUser.fulfilled, (state) => {
         state.user = null;
         state.accessToken = null;
