@@ -1,5 +1,10 @@
+
 import { createAsyncThunk } from "@reduxjs/toolkit";
-import { apiRequest, ApiError, refreshSession } from "@/lib/api/api-client";
+import {
+  apiRequest,
+  ApiError,
+  refreshSession,
+} from "@/lib/api/api-client";
 import { decodeToken } from "@/lib/auth/decode-token";
 import {
   clearUserActivity,
@@ -7,6 +12,7 @@ import {
   recordUserActivity,
 } from "@/lib/auth/inactivity";
 import { setAccessToken } from "@/lib/auth/token-store";
+import { publishAuthMessage } from "@/lib/auth/auth-sync";
 import type { LoginResponse } from "@/types/user";
 import { clearCredentials } from "./authSlice";
 
@@ -45,6 +51,8 @@ interface ChangePasswordCredentials {
   newPassword: string;
   confirmPassword: string;
 }
+
+// Normal login
 export const loginUser = createAsyncThunk<
   LoginPayload,
   LoginCredentials,
@@ -64,6 +72,12 @@ export const loginUser = createAsyncThunk<
     setAccessToken(response.accessToken);
     recordUserActivity(true);
 
+    publishAuthMessage({
+      type: "LOGIN",
+      user,
+      accessToken: response.accessToken,
+    });
+
     return {
       user,
       accessToken: response.accessToken,
@@ -81,6 +95,7 @@ export const loginUser = createAsyncThunk<
   }
 });
 
+// Restore session
 export const restoreSession = createAsyncThunk<
   LoginPayload,
   void,
@@ -90,23 +105,34 @@ export const restoreSession = createAsyncThunk<
     if (isSessionInactiveExpired()) {
       await apiRequest<void>("/api/auth/logout", {
         method: "POST",
-      }).catch(() => {});
+      }).catch(() => { });
+
       setAccessToken(null);
       clearUserActivity();
-      return rejectWithValue("Session expired due to 7 days of inactivity");
+
+      return rejectWithValue(
+        "Session expired due to 7 days of inactivity",
+      );
     }
 
-    const response = await refreshSession();
+    const result = await refreshSession();
 
-    if (!response?.accessToken) {
-      return rejectWithValue("Session expired or unavailable");
+    if (result.status === "unauthorized") {
+      return rejectWithValue("Session expired");
     }
+
+    if (result.status === "temporary-failure") {
+      return rejectWithValue("Session temporarily unavailable");
+    }
+
+    const response = result.data;
 
     const user = {
       ...decodeToken(response.accessToken),
       fullName: response.name,
     };
 
+    setAccessToken(response.accessToken);
     recordUserActivity(true);
 
     return {
@@ -115,10 +141,11 @@ export const restoreSession = createAsyncThunk<
     };
   } catch {
     setAccessToken(null);
-    return rejectWithValue("Session expired or unavailable");
+    return rejectWithValue("Session temporarily unavailable");
   }
 });
 
+// Logout
 export const logoutUser = createAsyncThunk(
   "auth/logout",
   async (_, { dispatch }) => {
@@ -130,10 +157,13 @@ export const logoutUser = createAsyncThunk(
       setAccessToken(null);
       clearUserActivity();
       dispatch(clearCredentials());
+
+      publishAuthMessage({ type: "LOGOUT" });
     }
   },
 );
 
+// Google login
 export const loginWithGoogle = createAsyncThunk<
   LoginPayload,
   string,
@@ -153,6 +183,12 @@ export const loginWithGoogle = createAsyncThunk<
     setAccessToken(response.accessToken);
     recordUserActivity(true);
 
+    publishAuthMessage({
+      type: "LOGIN",
+      user,
+      accessToken: response.accessToken,
+    });
+
     return {
       user,
       accessToken: response.accessToken,
@@ -168,6 +204,7 @@ export const loginWithGoogle = createAsyncThunk<
   }
 });
 
+// Register
 export const registerUser = createAsyncThunk<
   RegisterResponse,
   RegisterCredentials,
@@ -195,6 +232,7 @@ export const registerUser = createAsyncThunk<
   }
 });
 
+// Forgot password
 export const forgotPassword = createAsyncThunk<
   string,
   ForgotPasswordCredentials,
@@ -215,7 +253,7 @@ export const forgotPassword = createAsyncThunk<
         typeof data === "string"
           ? data
           : ((data as { message?: string } | null)?.message ??
-              "Unable to process your request."),
+            "Unable to process your request."),
       );
     }
 
@@ -223,6 +261,7 @@ export const forgotPassword = createAsyncThunk<
   }
 });
 
+// Reset password
 export const resetPassword = createAsyncThunk<
   string,
   ResetPasswordCredentials,
@@ -241,7 +280,7 @@ export const resetPassword = createAsyncThunk<
         typeof data === "string"
           ? data
           : ((data as { message?: string } | null)?.message ??
-              "Password reset failed."),
+            "Password reset failed."),
       );
     }
 
@@ -249,34 +288,43 @@ export const resetPassword = createAsyncThunk<
   }
 });
 
-
+// Change password
 export const changePassword = createAsyncThunk<
   string,
   ChangePasswordCredentials,
   { rejectValue: string }
->("auth/changePassword", async (credentials, { rejectWithValue, dispatch }) => {
-  try {
-    const response = await apiRequest<string>("/api/auth/change-password", {
-      method: "PUT",
-      body: JSON.stringify(credentials),
-    });
-
-    // Backend has revoked all refresh-token sessions.
-    setAccessToken(null);
-    clearUserActivity();
-    dispatch(clearCredentials());
-
-    return response;
-  } catch (error) {
-    if (error instanceof ApiError) {
-      return rejectWithValue(
-        typeof error.data === "string"
-          ? error.data
-          : ((error.data as { message?: string } | null)?.message ??
-              "Unable to change password."),
+>(
+  "auth/changePassword",
+  async (credentials, { rejectWithValue, dispatch }) => {
+    try {
+      const response = await apiRequest<string>(
+        "/api/auth/change-password",
+        {
+          method: "PUT",
+          body: JSON.stringify(credentials),
+        },
       );
-    }
 
-    return rejectWithValue("Unable to connect to the server.");
-  }
-});
+      // Backend has revoked all refresh-token sessions.
+      setAccessToken(null);
+      clearUserActivity();
+      dispatch(clearCredentials());
+
+      publishAuthMessage({ type: "LOGOUT" });
+
+      return response;
+    } catch (error) {
+      if (error instanceof ApiError) {
+        return rejectWithValue(
+          typeof error.data === "string"
+            ? error.data
+            : ((error.data as { message?: string } | null)?.message ??
+              "Unable to change password."),
+        );
+      }
+
+      return rejectWithValue("Unable to connect to the server.");
+    }
+  },
+);
+

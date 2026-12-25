@@ -133,7 +133,39 @@ const authSlice = createSlice({
       .addCase(loginWithGoogle.rejected, (state, action) => {
         state.status = "failed";
         state.error = action.payload ?? "Google login failed";
-      });
+      })
+      .addCase(restoreSession.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
+      })
+      .addCase(restoreSession.fulfilled, (state, action) => {
+        state.user = action.payload.user;
+        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
+        state.isInitialized = true;
+        state.status = "idle";
+        state.error = null;
+      })
+      .addCase(restoreSession.rejected, (state, action) => {
+        const error = action.payload;
+
+        if (error === "Session temporarily unavailable") {
+          // Preserve existing authentication during temporary server failure.
+          state.status = "idle";
+          state.isInitialized = true;
+          state.error = null;
+          return;
+        }
+
+        // Actual expired or invalid session.
+        state.user = null;
+        state.accessToken = null;
+        state.isAuthenticated = false;
+        state.isInitialized = true;
+        state.status = "idle";
+        state.error = null;
+      })
+      ;
   },
 });
 

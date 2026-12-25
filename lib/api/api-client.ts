@@ -1,6 +1,13 @@
+
 import { env } from "@/config/env";
 import { recordUserActivity } from "../auth/inactivity";
 import { getAccessToken, setAccessToken } from "../auth/token-store";
+import {
+  publishAuthMessage,
+  requestAccessTokenFromOtherTab,
+} from "../auth/auth-sync";
+
+import { isAccessTokenValid } from "../auth/decode-token";
 
 export class ApiError extends Error {
   constructor(
@@ -25,15 +32,23 @@ interface RefreshResponse {
   name: string;
 }
 
+export type RefreshResult =
+  | { status: "success"; data: RefreshResponse }
+  | { status: "unauthorized" }
+  | { status: "temporary-failure"; error: ApiError };
+
 const COLD_START_STATUS_CODES = new Set([
   408, 502, 503, 504, 520, 521, 522, 523, 524,
 ]);
+
 const COLD_START_RETRY_DELAYS_MS = [2000, 4000, 6000, 8000];
 const REQUEST_TIMEOUT_MS = 15000;
+const REFRESH_LOCK_NAME = "madrasa-auth-refresh";
 
 type ColdStartListener = (isStarting: boolean) => void;
 const coldStartListeners = new Set<ColdStartListener>();
 let activeColdStartCount = 0;
+let refreshPromise: Promise<RefreshResult> | null = null;
 
 function notifyColdStartListeners() {
   const isStarting = activeColdStartCount > 0;
@@ -45,13 +60,11 @@ export function subscribeColdStartStatus(
 ): () => void {
   coldStartListeners.add(listener);
   listener(activeColdStartCount > 0);
-  return () => {
-    coldStartListeners.delete(listener);
-  };
+
+  return () => coldStartListeners.delete(listener);
 }
 
 function isColdStartStatus(status: number): boolean {
-  // Never treat 401/403 authorization rejections as backend cold starts.
   return COLD_START_STATUS_CODES.has(status);
 }
 
@@ -59,9 +72,7 @@ function isColdStartNetworkError(
   error: unknown,
   callerAborted: boolean,
 ): boolean {
-  if (callerAborted) {
-    return false;
-  }
+  if (callerAborted) return false;
 
   if (error instanceof DOMException && error.name === "AbortError") {
     return true;
@@ -103,7 +114,9 @@ async function fetchWithColdStartRetry(
       let timedOut = false;
 
       const onCallerAbort = () => timeoutController.abort();
-      callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+      callerSignal?.addEventListener("abort", onCallerAbort, {
+        once: true,
+      });
 
       const timeoutId = setTimeout(() => {
         timedOut = true;
@@ -133,7 +146,10 @@ async function fetchWithColdStartRetry(
         clearTimeout(timeoutId);
         callerSignal?.removeEventListener("abort", onCallerAbort);
 
-        const callerAborted = Boolean(callerSignal?.aborted && !timedOut);
+        const callerAborted = Boolean(
+          callerSignal?.aborted && !timedOut,
+        );
+
         if (
           isColdStartNetworkError(error, callerAborted) &&
           attempt < COLD_START_RETRY_DELAYS_MS.length
@@ -145,7 +161,7 @@ async function fetchWithColdStartRetry(
 
         if (isColdStartNetworkError(error, callerAborted)) {
           throw new ApiError(
-            "Application is starting. Please wait a moment and try again.",
+            "Application is temporarily unavailable. Please try again.",
             503,
             null,
           );
@@ -156,7 +172,7 @@ async function fetchWithColdStartRetry(
     }
 
     throw new ApiError(
-      "Application is starting. Please wait a moment and try again.",
+      "Application is temporarily unavailable. Please try again.",
       503,
       null,
     );
@@ -180,54 +196,123 @@ async function fetchCsrfToken(): Promise<CsrfTokenResponse> {
   );
 
   if (!response.ok) {
-    throw new ApiError("Unable to obtain CSRF token", response.status, null);
+    throw new ApiError(
+      "Unable to obtain CSRF token",
+      response.status,
+      null,
+    );
   }
 
   return response.json() as Promise<CsrfTokenResponse>;
 }
 
-let refreshPromise: Promise<RefreshResponse | null> | null = null;
+async function performRefresh(): Promise<RefreshResult> {
+  try {
+    const csrf = await fetchCsrfToken();
 
-export function refreshSession(): Promise<RefreshResponse | null> {
+    const response = await fetchWithColdStartRetry(
+      `${env.apiBaseUrl}/api/auth/refresh`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          Accept: "application/json",
+          [csrf.headerName]: csrf.token,
+        },
+        cache: "no-store",
+      },
+    );
+
+    if (response.status === 401 || response.status === 403) {
+      setAccessToken(null);
+      return { status: "unauthorized" };
+    }
+
+    if (!response.ok) {
+      return {
+        status: "temporary-failure",
+        error: new ApiError(
+          "Unable to restore session. Please try again.",
+          response.status,
+          null,
+        ),
+      };
+    }
+
+    const data = (await response.json()) as RefreshResponse;
+
+    if (!data.accessToken) {
+      return {
+        status: "temporary-failure",
+        error: new ApiError("Invalid refresh response", 500, null),
+      };
+    }
+
+    setAccessToken(data.accessToken);
+    recordUserActivity(true);
+
+    publishAuthMessage({
+      type: "TOKEN_UPDATED",
+      accessToken: data.accessToken,
+    });
+
+    return { status: "success", data };
+  } catch (error) {
+    const apiError =
+      error instanceof ApiError
+        ? error
+        : new ApiError("Session restoration failed temporarily.", 503, null);
+
+    return {
+      status: "temporary-failure",
+      error: apiError,
+    };
+  }
+}
+
+async function refreshWithCrossTabLock(): Promise<RefreshResult> {
+  const refreshSafely = async (): Promise<RefreshResult> => {
+    // Check whether another tab already has a valid access token.
+    const sharedToken = await requestAccessTokenFromOtherTab();
+
+    if (
+      sharedToken &&
+      isAccessTokenValid(sharedToken.accessToken)
+    ) {
+      setAccessToken(sharedToken.accessToken);
+      recordUserActivity(true);
+
+      return {
+        status: "success",
+        data: {
+          accessToken: sharedToken.accessToken,
+          tokenType: "Bearer",
+          expiresIn: 0,
+          name: sharedToken.name,
+        },
+      };
+    }
+
+    return performRefresh();
+  };
+
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.locks
+  ) {
+    return refreshSafely();
+  }
+
+  return navigator.locks.request(
+    REFRESH_LOCK_NAME,
+    { mode: "exclusive" },
+    refreshSafely,
+  );
+}
+
+export function refreshSession(): Promise<RefreshResult> {
   if (!refreshPromise) {
-    refreshPromise = (async () => {
-      try {
-        const csrf = await fetchCsrfToken();
-
-        const response = await fetchWithColdStartRetry(
-          `${env.apiBaseUrl}/api/auth/refresh`,
-          {
-            method: "POST",
-            credentials: "include",
-            headers: {
-              Accept: "application/json",
-              [csrf.headerName]: csrf.token,
-            },
-            cache: "no-store",
-          },
-        );
-
-        if (!response.ok) {
-          setAccessToken(null);
-          return null;
-        }
-
-        const data = (await response.json()) as RefreshResponse;
-
-        if (!data.accessToken) {
-          setAccessToken(null);
-          return null;
-        }
-
-        setAccessToken(data.accessToken);
-        recordUserActivity(true);
-        return data;
-      } catch (error) {
-        setAccessToken(null);
-        console.error("Session refresh failed:", error);
-        return null;
-      }
-    })().finally(() => {
+    refreshPromise = refreshWithCrossTabLock().finally(() => {
       refreshPromise = null;
     });
   }
@@ -302,9 +387,9 @@ async function parseResponse<T>(response: Response): Promise<T> {
       typeof data === "string"
         ? data
         : typeof data === "object" &&
-            data !== null &&
-            "message" in data &&
-            typeof data.message === "string"
+          data !== null &&
+          "message" in data &&
+          typeof data.message === "string"
           ? data.message
           : `API request failed with status ${response.status}`;
 
@@ -332,17 +417,25 @@ export async function apiRequest<T>(
   if (response.status === 401 && !excludedPaths.includes(path)) {
     const refreshed = await refreshSession();
 
-    if (refreshed?.accessToken) {
-      const retryResponse = await requestWithToken(path, options);
-      const parsed = await parseResponse<T>(retryResponse);
-      recordUserActivity();
-      return parsed;
+    if (refreshed.status === "temporary-failure") {
+      throw refreshed.error;
     }
+
+    if (refreshed.status === "unauthorized") {
+      throw new ApiError("Session expired. Please log in again.", 401, null);
+    }
+
+    const retryResponse = await requestWithToken(path, options);
+    const parsed = await parseResponse<T>(retryResponse);
+    recordUserActivity();
+    return parsed;
   }
 
   const parsed = await parseResponse<T>(response);
+
   if (getAccessToken()) {
     recordUserActivity();
   }
+
   return parsed;
 }
