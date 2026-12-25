@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import TeacherHeader from "@/components/teacher/layout/TeacherHeader";
 import TeacherBottomNav from "@/components/teacher/layout/TeacherBottomNav";
 import { useAppSelector } from "@/lib/store/hooks";
+import DashboardLoadingSkeleton from "@/components/ui/DashboardLoadingSkeleton";
 
 interface TeacherLayoutProps {
   children: React.ReactNode;
