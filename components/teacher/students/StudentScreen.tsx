@@ -18,6 +18,7 @@ import { useLanguage } from "@/providers/LanguageProvider";
 
 export interface Student {
   id: number;
+  formNumber: string;
   fullName: string;
   address: string;
   parentWhatsApp: string;
@@ -38,6 +39,7 @@ interface Batch {
 
 interface StudentResponse {
   id: number;
+  formNumber: string;
   fullName: string;
   address: string;
   parentWhatsapp: string;
@@ -162,6 +164,7 @@ export default function StudentScreen() {
 
         const mappedStudents: Student[] = sortedStudents.map((student) => ({
           id: student.id,
+          formNumber: student.formNumber,
           fullName: student.fullName,
           address: student.address,
           parentWhatsApp: student.parentWhatsapp,
@@ -223,6 +226,7 @@ export default function StudentScreen() {
         {
           method: "PUT",
           body: JSON.stringify({
+            formNumber: updatedStudent.formNumber.trim(),
             fullName: updatedStudent.fullName,
             address: updatedStudent.address,
             parentWhatsapp: updatedStudent.parentWhatsApp.replace(/\s/g, ""),
@@ -234,6 +238,7 @@ export default function StudentScreen() {
 
       const savedStudent: Student = {
         id: response.id,
+        formNumber: response.formNumber,
         fullName: response.fullName,
         address: response.address,
         parentWhatsApp: response.parentWhatsapp,
@@ -348,6 +353,7 @@ export default function StudentScreen() {
 
       // Update student details without creating another student.
       const detailsChanged =
+        pending.data.formNumber !== data.formNumber ||
         pending.data.fullName !== data.fullName ||
         pending.data.address !== data.address ||
         pending.data.parentWhatsApp !== data.parentWhatsApp ||
@@ -361,6 +367,7 @@ export default function StudentScreen() {
           {
             method: "PUT",
             body: JSON.stringify({
+              formNumber: data.formNumber.trim(),
               fullName: data.fullName,
               address: data.address,
               parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
@@ -382,6 +389,7 @@ export default function StudentScreen() {
         {
           method: "POST",
           body: JSON.stringify({
+            formNumber: data.formNumber.trim(),
             fullName: data.fullName,
             address: data.address,
             parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
@@ -444,6 +452,7 @@ export default function StudentScreen() {
 
     const savedStudent: Student = {
       id: pending.student.id,
+      formNumber: pending.student.formNumber,
       fullName: pending.student.fullName,
       address: pending.student.address,
       parentWhatsApp: pending.student.parentWhatsapp,

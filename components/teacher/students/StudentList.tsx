@@ -127,10 +127,11 @@ export default function StudentList({
           </div>
         ) : (
           <div className="w-full overflow-x-auto">
-            <table className="w-full min-w-[680px] text-start">
+            <table className="w-full min-w-[780px] text-start">
               <thead className="bg-surface-muted">
                 <tr className="text-xs uppercase tracking-wide text-text-muted">
                   <th className="px-3 py-3">{t.studentsPage.colStudentName}</th>
+                  <th className="px-3 py-3">{t.studentsPage.colFormNo}</th>
                   <th className="px-3 py-3">{t.studentsPage.colAddress}</th>
                   <th className="px-3 py-3">{t.studentsPage.colPhone}</th>
                   <th className="px-4 py-3 text-center">
@@ -148,8 +149,9 @@ export default function StudentList({
                         ? () => setDetailsStudent(student)
                         : undefined
                     }
-                    className={`transition hover:bg-surface-muted/60 ${isSuperAdmin ? "cursor-pointer" : ""
-                      }`}
+                    className={`transition hover:bg-surface-muted/60 ${
+                      isSuperAdmin ? "cursor-pointer" : ""
+                    }`}
                   >
                     <td className="px-3 py-4">
                       <div className="flex items-center gap-2.5">
@@ -178,9 +180,13 @@ export default function StudentList({
                               {student.fullName}
                             </p>
                           )}
-
                         </div>
                       </div>
+                    </td>
+                    <td className="px-3 py-4">
+                      <span className="rounded-md bg-surface-muted px-2.5 py-1 text-xs font-semibold text-text-primary">
+                        {student.formNumber}
+                      </span>
                     </td>
 
                     <td className="px-3 py-4 text-sm text-text-secondary">

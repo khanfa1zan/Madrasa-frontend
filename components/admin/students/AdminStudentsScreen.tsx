@@ -26,6 +26,7 @@ interface Batch {
 
 interface StudentResponse {
   id: number;
+  formNumber: string;
   fullName: string;
   address: string;
   parentWhatsapp: string;
@@ -78,7 +79,7 @@ export default function AdminStudentsScreen() {
   const updateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Fetch all active batches (admin sees all, unlike teacher who sees only /api/batches/my)
+  // Fetch all active batches
   useEffect(() => {
     let active = true;
 
@@ -110,7 +111,10 @@ export default function AdminStudentsScreen() {
     }
 
     fetchBatches();
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -143,6 +147,7 @@ export default function AdminStudentsScreen() {
         setStudents(
           sorted.map((s) => ({
             id: s.id,
+            formNumber: s.formNumber,
             fullName: s.fullName,
             address: s.address,
             parentWhatsApp: s.parentWhatsapp,
@@ -167,7 +172,10 @@ export default function AdminStudentsScreen() {
     }
 
     fetchStudents();
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+    };
   }, [selectedBatchId, t.studentsPage.failedLoadStudents]);
 
   // Cleanup timers
@@ -218,6 +226,7 @@ export default function AdminStudentsScreen() {
         AADHAR_FRONT: "Aadhaar front upload failed.",
         AADHAR_BACK: "Aadhaar back upload failed.",
       };
+
       throw new Error(
         `${messages[fileType]} Please check the file format and internet connection, then retry.`,
       );
@@ -253,6 +262,7 @@ export default function AdminStudentsScreen() {
       }
 
       const detailsChanged =
+        pending.data.formNumber !== data.formNumber ||
         pending.data.fullName !== data.fullName ||
         pending.data.address !== data.address ||
         pending.data.parentWhatsApp !== data.parentWhatsApp ||
@@ -260,11 +270,13 @@ export default function AdminStudentsScreen() {
 
       if (detailsChanged) {
         onProgress?.("Updating student details...");
+
         const updated = await apiRequest<StudentResponse>(
           `/api/students/${pending.student.id}`,
           {
             method: "PUT",
             body: JSON.stringify({
+              formNumber: data.formNumber.trim(),
               fullName: data.fullName,
               address: data.address,
               parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
@@ -273,6 +285,7 @@ export default function AdminStudentsScreen() {
             }),
           },
         );
+
         pending.student = updated;
       }
 
@@ -283,6 +296,7 @@ export default function AdminStudentsScreen() {
       const created = await apiRequest<StudentResponse>("/api/students", {
         method: "POST",
         body: JSON.stringify({
+          formNumber: data.formNumber.trim(),
           fullName: data.fullName,
           address: data.address,
           parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
@@ -305,7 +319,11 @@ export default function AdminStudentsScreen() {
 
     const studentId = pending.student.id;
 
-    const files: Array<{ type: StudentFileType; file: File; label: string }> = [
+    const files: Array<{
+      type: StudentFileType;
+      file: File;
+      label: string;
+    }> = [
       {
         type: "STUDENT_PHOTO",
         file: data.photo,
@@ -325,13 +343,17 @@ export default function AdminStudentsScreen() {
 
     for (const item of files) {
       if (pending.uploadedFiles[item.type] === item.file) continue;
+
       onProgress?.(item.label);
+
       await uploadStudentFile(studentId, item.type, item.file);
+
       pending.uploadedFiles[item.type] = item.file;
     }
 
     const saved: Student = {
       id: pending.student.id,
+      formNumber: pending.student.formNumber,
       fullName: pending.student.fullName,
       address: pending.student.address,
       parentWhatsApp: pending.student.parentWhatsapp,
@@ -344,10 +366,8 @@ export default function AdminStudentsScreen() {
 
     pendingStudentRef.current = null;
 
-    setStudents((prev) => [
-      saved,
-      ...prev.filter((s) => s.id !== saved.id),
-    ]);
+    setStudents((prev) => [saved, ...prev.filter((s) => s.id !== saved.id)]);
+
     setSearch("");
     setSuccessStudent(saved);
   }
@@ -366,6 +386,7 @@ export default function AdminStudentsScreen() {
         {
           method: "PUT",
           body: JSON.stringify({
+            formNumber: updated.formNumber.trim(),
             fullName: updated.fullName,
             address: updated.address,
             parentWhatsapp: updated.parentWhatsApp.replace(/\s/g, ""),
@@ -377,19 +398,22 @@ export default function AdminStudentsScreen() {
 
       const saved: Student = {
         id: response.id,
+        formNumber: response.formNumber,
         fullName: response.fullName,
         address: response.address,
         parentWhatsApp: response.parentWhatsapp,
         gender: response.gender,
         qrToken: response.qrToken,
+        batchId: response.batchId,
+        isActive: response.isActive,
+        createdAt: response.createdAt,
       };
 
-      setStudents((prev) =>
-        prev.map((s) => (s.id === saved.id ? saved : s)),
-      );
+      setStudents((prev) => prev.map((s) => (s.id === saved.id ? saved : s)));
 
       clearUpdateTimer();
       setUpdatedStudent(saved);
+
       updateTimerRef.current = setTimeout(() => {
         setUpdatedStudent(null);
         updateTimerRef.current = null;
@@ -397,6 +421,7 @@ export default function AdminStudentsScreen() {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : t.studentsPage.failedUpdateStudent;
+
       setError(message);
       throw new Error(message);
     }
@@ -419,6 +444,7 @@ export default function AdminStudentsScreen() {
       if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
 
       setDeletedStudent(deleted);
+
       deleteTimerRef.current = setTimeout(() => {
         setDeletedStudent(null);
         deleteTimerRef.current = null;
@@ -426,14 +452,18 @@ export default function AdminStudentsScreen() {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : t.studentsPage.failedDeleteStudent;
+
       setError(message);
       throw new Error(message);
     }
   }
 
+  // Search students by form number, name or address
   const filteredStudents = students.filter((s) => {
     const q = search.toLowerCase();
+
     return (
+      s.formNumber.toLowerCase().includes(q) ||
       s.fullName.toLowerCase().includes(q) ||
       s.address.toLowerCase().includes(q)
     );
@@ -524,6 +554,7 @@ export default function AdminStudentsScreen() {
           studentName={deletedStudent.fullName}
           onDismiss={() => {
             setDeletedStudent(null);
+
             if (deleteTimerRef.current) {
               clearTimeout(deleteTimerRef.current);
               deleteTimerRef.current = null;

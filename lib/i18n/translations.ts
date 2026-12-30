@@ -266,6 +266,7 @@ export const translations = {
       noStudentsFound: "کوئی طالب علم نہیں ملا",
       noStudentsHint: "دوسرے نام یا رول نمبر سے تلاش کریں۔",
       colIndex: "#",
+      colFormNo: "فارم نمبر",
       colStudentName: "طالب علم کا نام",
       colAddress: "پتہ",
       colPhone: "فون",
@@ -593,8 +594,7 @@ export const translations = {
       passwordRuleHint: "نیا پاس ورڈ 8 سے 72 حروف کے درمیان ہونا چاہیے۔",
       passwordLengthRangeError:
         "نیا پاس ورڈ 8 سے 72 حروف کے درمیان ہونا چاہیے۔",
-      passwordMustDiffer:
-        "نیا پاس ورڈ موجودہ پاس ورڈ سے مختلف ہونا چاہیے۔",
+      passwordMustDiffer: "نیا پاس ورڈ موجودہ پاس ورڈ سے مختلف ہونا چاہیے۔",
       showPassword: "دکھائیں",
       hidePassword: "چھپائیں",
       currentPasswordPlaceholder: "موجودہ پاس ورڈ درج کریں",
@@ -859,7 +859,8 @@ export const translations = {
       greetingPrefix: "Assalam o Alaikum,",
       assignedBatchesCount: "Assigned batches",
       singleAssignedBatch: "Assigned batch",
-      selectBatchHint: "Attendance, talaba aur fees ke liye batch select karein",
+      selectBatchHint:
+        "Attendance, talaba aur fees ke liye batch select karein",
       open: "Open karein",
       assignedBatchesSubtitle: "assigned batch(es)",
       loadingBatches: "Aapke assigned batches load ho rahe hain...",
@@ -883,6 +884,7 @@ export const translations = {
       noStudentsFound: "Koi talib-e-ilm nahi he",
       noStudentsHint: "Kisi aur name ya roll number se search karein.",
       colIndex: "#",
+      colFormNo: "Form No.",
       colStudentName: "Talib-e-ilm ka naam",
       colAddress: "Address",
       colPhone: "Phone",
@@ -1218,7 +1220,8 @@ export const translations = {
       changingPassword: "Password change ho raha hai...",
       changePasswordDesc:
         "Apna maujuda password enter karein aur naya password choose karein.",
-      passwordRuleHint: "Naya password 8 se 72 characters ke beech hona chahiye.",
+      passwordRuleHint:
+        "Naya password 8 se 72 characters ke beech hona chahiye.",
       passwordLengthRangeError:
         "Naya password 8 se 72 characters ke beech hona chahiye.",
       passwordMustDiffer:
@@ -1237,8 +1240,7 @@ export const translations = {
       settingsTitle: "Settings",
       editProfileSubtitle: "Apna naam aur email update karein",
       changePasswordSubtitle: "Apna account password update karein",
-      passwordChangedToastDesc:
-        "Aapka password kamyabi se update ho gaya hai.",
+      passwordChangedToastDesc: "Aapka password kamyabi se update ho gaya hai.",
     },
   },
 } as const;

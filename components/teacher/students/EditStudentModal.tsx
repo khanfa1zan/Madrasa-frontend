@@ -37,12 +37,15 @@ function EditStudentForm({
   onSave: (updatedStudent: Student) => Promise<void>;
 }) {
   const { t } = useLanguage();
+
+  const [formNumber, setFormNumber] = useState(student.formNumber);
   const [fullName, setFullName] = useState(student.fullName);
   const [address, setAddress] = useState(student.address);
   const [phone, setPhone] = useState(() =>
     extractLocalIndianMobile(student.parentWhatsApp),
   );
   const [gender, setGender] = useState<"BOY" | "GIRL">(student.gender);
+
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -50,6 +53,11 @@ function EditStudentForm({
     event.preventDefault();
 
     if (saving) return;
+
+    if (!formNumber.trim() || formNumber.trim().length > 50) {
+      setError("Form number is required (maximum 50 characters).");
+      return;
+    }
 
     if (!/^[6-9]\d{9}$/.test(phone)) {
       setError("Enter a valid 10-digit Indian mobile number.");
@@ -67,6 +75,7 @@ function EditStudentForm({
     try {
       await onSave({
         ...student,
+        formNumber: formNumber.trim(),
         fullName: fullName.trim(),
         address: address.trim(),
         parentWhatsApp: `+91${phone}`,
@@ -115,6 +124,23 @@ function EditStudentForm({
           onSubmit={handleSubmit}
           className="max-h-[75vh] space-y-4 overflow-y-auto p-5"
         >
+          {/* Form Number */}
+          <div>
+            <label className="mb-2 block text-sm font-semibold">
+              Form Number *
+            </label>
+            <input
+              required
+              maxLength={50}
+              value={formNumber}
+              onChange={(event) => setFormNumber(event.target.value)}
+              placeholder="Enter unique form number"
+              disabled={saving}
+              className="w-full rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+
+          {/* Full Name */}
           <div>
             <label className="mb-2 block text-sm font-semibold">
               {t.studentsPage.fullNameLabel}
@@ -123,10 +149,12 @@ function EditStudentForm({
               required
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
+              disabled={saving}
               className="w-full rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 
+          {/* Gender */}
           <div>
             <label className="mb-2 block text-sm font-semibold">
               {t.studentsPage.genderLabel}
@@ -136,6 +164,7 @@ function EditStudentForm({
               onChange={(event) =>
                 setGender(event.target.value as "BOY" | "GIRL")
               }
+              disabled={saving}
               className="w-full rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="BOY">{t.common.boy}</option>
@@ -143,6 +172,7 @@ function EditStudentForm({
             </select>
           </div>
 
+          {/* Address */}
           <div>
             <label className="mb-2 block text-sm font-semibold">
               {t.studentsPage.addressLabel}
@@ -152,10 +182,12 @@ function EditStudentForm({
               rows={3}
               value={address}
               onChange={(event) => setAddress(event.target.value)}
+              disabled={saving}
               className="w-full resize-none rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 
+          {/* Parent WhatsApp */}
           <div>
             <label className="mb-2 block text-sm font-semibold">
               {t.studentsPage.parentWhatsappLabel}
@@ -173,6 +205,7 @@ function EditStudentForm({
                 inputMode="numeric"
                 maxLength={10}
                 value={phone}
+                disabled={saving}
                 onChange={(event) =>
                   setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
                 }
@@ -183,6 +216,7 @@ function EditStudentForm({
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 
+          {/* Actions */}
           <div className="grid grid-cols-2 gap-3 pt-2">
             <button
               type="button"
@@ -217,7 +251,7 @@ export default function EditStudentModal({
 
   return (
     <EditStudentForm
-      key={`${student.id}-${student.parentWhatsApp}-${student.fullName}`}
+      key={`${student.id}-${student.formNumber}-${student.parentWhatsApp}-${student.fullName}`}
       student={student}
       onClose={onClose}
       onSave={onSave}

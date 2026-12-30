@@ -27,6 +27,7 @@ interface Batch {
 
 interface StudentResponse {
   id: number;
+  formNumber: string;
   fullName: string;
   address: string;
   parentWhatsapp: string;
@@ -161,6 +162,7 @@ export default function SuperAdminStudentsScreen() {
 
         const mappedStudents: Student[] = sortedStudents.map((student) => ({
           id: student.id,
+          formNumber: student.formNumber,
           fullName: student.fullName,
           address: student.address,
           parentWhatsApp: student.parentWhatsapp,
@@ -229,6 +231,7 @@ export default function SuperAdminStudentsScreen() {
         {
           method: "PUT",
           body: JSON.stringify({
+            formNumber: updatedStudent.formNumber.trim(),
             fullName: updatedStudent.fullName,
             address: updatedStudent.address,
             parentWhatsapp: updatedStudent.parentWhatsApp.replace(/\s/g, ""),
@@ -240,11 +243,15 @@ export default function SuperAdminStudentsScreen() {
 
       const savedStudent: Student = {
         id: response.id,
+        formNumber: response.formNumber,
         fullName: response.fullName,
         address: response.address,
         parentWhatsApp: response.parentWhatsapp,
         gender: response.gender,
         qrToken: response.qrToken,
+        batchId: response.batchId,
+        isActive: response.isActive,
+        createdAt: response.createdAt,
       };
 
       setStudents((previous) =>
@@ -327,6 +334,7 @@ export default function SuperAdminStudentsScreen() {
 
       const sameRequest =
         pending.batchId === selectedBatchId &&
+        previous.formNumber === data.formNumber &&
         previous.fullName === data.fullName &&
         previous.address === data.address &&
         previous.parentWhatsApp === data.parentWhatsApp &&
@@ -345,11 +353,13 @@ export default function SuperAdminStudentsScreen() {
       }
     } else {
       onProgress?.(t.studentsPage.creatingStudentProgress);
+
       const createdStudent = await apiRequest<StudentResponse>(
         "/api/students",
         {
           method: "POST",
           body: JSON.stringify({
+            formNumber: data.formNumber.trim(),
             fullName: data.fullName,
             address: data.address,
             parentWhatsapp: data.parentWhatsApp.replace(/\s/g, ""),
@@ -401,6 +411,7 @@ export default function SuperAdminStudentsScreen() {
 
     const newStudent: Student = {
       id: pending.student.id,
+      formNumber: pending.student.formNumber,
       fullName: pending.student.fullName,
       address: pending.student.address,
       parentWhatsApp: pending.student.parentWhatsapp,
@@ -413,7 +424,11 @@ export default function SuperAdminStudentsScreen() {
 
     pendingStudentRef.current = null;
 
-    setStudents((previous) => [newStudent, ...previous]);
+    setStudents((previous) => [
+      newStudent,
+      ...previous.filter((student) => student.id !== newStudent.id),
+    ]);
+
     setSearch("");
     setSuccessStudent(newStudent);
   }
@@ -447,19 +462,19 @@ export default function SuperAdminStudentsScreen() {
       }, 3000);
     } catch (err) {
       const message =
-        err instanceof Error
-          ? err.message
-          : t.studentsPage.failedDeleteStudent;
+        err instanceof Error ? err.message : t.studentsPage.failedDeleteStudent;
 
       setError(message);
       throw new Error(message);
     }
   }
 
+  // Search by form number, name or address
   const filteredStudents = students.filter((student) => {
     const query = search.toLowerCase();
 
     return (
+      student.formNumber.toLowerCase().includes(query) ||
       student.fullName.toLowerCase().includes(query) ||
       student.address.toLowerCase().includes(query)
     );

@@ -6,6 +6,7 @@ import Spinner from "@/components/ui/Spinner";
 import { useLanguage } from "@/providers/LanguageProvider";
 
 export interface AddStudentData {
+  formNumber: string;
   fullName: string;
   address: string;
   parentWhatsApp: string;
@@ -77,6 +78,7 @@ export default function AddStudentModal({
 }: AddStudentModalProps) {
   const { t } = useLanguage();
 
+  const [formNumber, setFormNumber] = useState("");
   const [fullName, setFullName] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
@@ -117,6 +119,7 @@ export default function AddStudentModal({
       URL.revokeObjectURL(photoPreviewRef.current);
       photoPreviewRef.current = "";
     }
+    setFormNumber("");
     setFullName("");
     setAddress("");
     setPhone("");
@@ -232,6 +235,8 @@ export default function AddStudentModal({
     setError("");
   }
 
+  const validFormNumber =
+    formNumber.trim().length >= 1 && formNumber.trim().length <= 50;
   const validName = fullName.trim().length >= 2;
   const validAddress = address.trim().length >= 5;
   const validPhone = /^[6-9]\d{9}$/.test(phone);
@@ -240,6 +245,7 @@ export default function AddStudentModal({
     admissionDate <= getIndiaToday();
 
   const isFormValid =
+    validFormNumber &&
     validName &&
     validAddress &&
     validPhone &&
@@ -272,6 +278,7 @@ export default function AddStudentModal({
 
       await onSubmit(
         {
+          formNumber: formNumber.trim(),
           fullName: fullName.trim(),
           address: address.trim(),
           parentWhatsApp: `+91${phone}`,
@@ -429,6 +436,23 @@ export default function AddStudentModal({
             <p className="mt-2 text-xs text-text-muted">
               JPG, JPEG, PNG or PDF · Maximum 10 MB each
             </p>
+          </div>
+
+          {/* Form Number */}
+          <div>
+            <label className="mb-2 block text-sm font-semibold">
+              Form Number *
+            </label>
+
+            <input
+              required
+              maxLength={50}
+              value={formNumber}
+              onChange={(event) => setFormNumber(event.target.value)}
+              placeholder="Enter unique form number"
+              disabled={isSubmitting}
+              className="w-full rounded-xl bg-surface-muted px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary"
+            />
           </div>
 
           {/* Full Name */}
