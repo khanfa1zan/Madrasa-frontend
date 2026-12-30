@@ -184,7 +184,7 @@ export default function StudentList({
                       </div>
                     </td>
                     <td className="px-3 py-4">
-                      <span className="rounded-md bg-surface-muted px-2.5 py-1 text-xs font-semibold text-text-primary">
+                      <span className="rounded-md  px-2.5 py-1 text-xs font-semibold text-text-primary">
                         {student.formNumber}
                       </span>
                     </td>
