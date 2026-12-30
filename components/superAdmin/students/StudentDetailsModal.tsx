@@ -164,17 +164,13 @@ export default function StudentDetailsModal({
   if (!student) return null;
 
   const isGirl = student.gender === "GIRL";
-  const resolvedBatch =
-    batchName || fetchedBatchName || t.common.notAvailable;
+  const resolvedBatch = batchName || fetchedBatchName || t.common.notAvailable;
 
   const admissionDateFormatted = student.createdAt
     ? formatDate(student.createdAt, language)
     : t.studentsPage.notRecorded;
 
-  const renderDocumentCard = (
-    title: string,
-    docState: DocumentState,
-  ) => {
+  const renderDocumentCard = (title: string, docState: DocumentState) => {
     const isPdf = docState.contentType.toLowerCase().includes("pdf");
 
     return (
@@ -276,9 +272,17 @@ export default function StudentDetailsModal({
         aria-labelledby="student-details-modal-title"
       >
         <motion.div
-          initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.98 }}
+          initial={
+            shouldReduceMotion
+              ? { opacity: 0 }
+              : { opacity: 0, y: 18, scale: 0.98 }
+          }
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
+          exit={
+            shouldReduceMotion
+              ? { opacity: 0 }
+              : { opacity: 0, y: 12, scale: 0.98 }
+          }
           transition={{ duration: shouldReduceMotion ? 0.08 : 0.22 }}
           onClick={(event) => event.stopPropagation()}
           className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-surface shadow-2xl sm:rounded-2xl"
@@ -310,7 +314,9 @@ export default function StudentDetailsModal({
                 fullName={student.fullName}
                 size="lg"
                 className="h-20 w-20 border-2 border-white shadow-sm ring-2 ring-primary/20"
-                onClick={(url) => { if (url) setEnlargedPhoto(url); }}
+                onClick={(url) => {
+                  if (url) setEnlargedPhoto(url);
+                }}
               />
 
               <div className="min-w-0 flex-1">
@@ -319,10 +325,11 @@ export default function StudentDetailsModal({
                     {student.fullName}
                   </h3>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${isGirl
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      isGirl
                         ? "bg-pink-100 text-pink-700"
                         : "bg-sky-100 text-sky-700"
-                      }`}
+                    }`}
                   >
                     {isGirl ? t.common.girl : t.common.boy}
                   </span>
@@ -336,7 +343,6 @@ export default function StudentDetailsModal({
               </div>
             </div>
 
-
             {/* Profile Details Grid */}
             <div>
               <h4 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-text-muted">
@@ -345,6 +351,15 @@ export default function StudentDetailsModal({
               </h4>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-border bg-background/60 p-3">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-text-muted">
+                    <FileText size={12} className="text-primary" />
+                    Form Number
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-text-primary">
+                    {student.formNumber || t.common.notAvailable}
+                  </p>
+                </div>
                 <div className="rounded-xl border border-border bg-background/60 p-3">
                   <p className="flex items-center gap-1.5 text-[11px] font-medium text-text-muted">
                     <Phone size={12} className="text-primary" />
